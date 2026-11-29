@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
-import type { Student, CourseType, FeeStatusType, SeatType } from '../types/feeSystem';
+import type { Student, CourseScope, FeeStatusType, SeatType } from '../types/feeSystem';
 import { getSeatTypesForCourse, buildPeriodFeeSlots } from '../types/feeSystem';
+import { getScopeLabel } from '../utils/courseScope';
 import {
   Search,
   Filter,
@@ -27,8 +28,8 @@ interface StudentTableProps {
   onRecordPayment?: (student: Student) => void;
   onSendReminder?: (student: Student) => void;
   onGenerateReceipt?: (student: Student) => void;
-  selectedCourseFilter: CourseType | 'ALL';
-  onCourseFilterChange: (course: CourseType | 'ALL') => void;
+  /** Program portal scope: a concrete course removes the course filter entirely. */
+  courseScope: CourseScope;
   selectedStatusFilter: FeeStatusType | 'ALL';
   onStatusFilterChange: (status: FeeStatusType | 'ALL') => void;
   searchTerm: string;
@@ -46,8 +47,7 @@ export const StudentTable: React.FC<StudentTableProps> = ({
   onRecordPayment,
   onSendReminder,
   onGenerateReceipt,
-  selectedCourseFilter,
-  onCourseFilterChange,
+  courseScope,
   selectedStatusFilter,
   onStatusFilterChange,
   searchTerm,
@@ -58,7 +58,11 @@ export const StudentTable: React.FC<StudentTableProps> = ({
   const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedSeatFilter, setSelectedSeatFilter] = useState<SeatType | 'ALL'>('ALL');
+  // Only the combined overview may narrow the directory by program; a course portal is fixed.
+  const [overviewCourseFilter, setOverviewCourseFilter] = useState<CourseScope>('ALL');
   const itemsPerPage = 10;
+
+  const selectedCourseFilter: CourseScope = courseScope === 'ALL' ? overviewCourseFilter : courseScope;
 
   // Inline Roll Number Edit State
   const [editingRollId, setEditingRollId] = useState<string | null>(null);
@@ -125,7 +129,7 @@ export const StudentTable: React.FC<StudentTableProps> = ({
   // Filter students based on search, course, status, and seat type
   const filteredStudents = useMemo(() => {
     return students.filter((s) => {
-      // Course Filter
+      // Course Filter (portal scope wins; overview may narrow it further)
       if (selectedCourseFilter !== 'ALL' && s.course !== selectedCourseFilter) {
         return false;
       }
@@ -259,9 +263,12 @@ export const StudentTable: React.FC<StudentTableProps> = ({
           <div>
             <h3 className="text-lg font-bold text-stone-900 flex items-center gap-2">
               Student Fee Management Directory
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-stone-100 text-stone-700 border border-stone-200 uppercase tracking-wider">
+                {getScopeLabel(courseScope)}
+              </span>
             </h3>
             <p className="text-xs text-stone-500 mt-0.5">
-              Showing {sortedStudents.length} of {students.length} student records
+              Showing {sortedStudents.length} of {students.length} {courseScope === 'ALL' ? 'student records across all programs' : `${courseScope} student records`}
             </p>
           </div>
 
@@ -304,23 +311,30 @@ export const StudentTable: React.FC<StudentTableProps> = ({
             <Filter className="w-3.5 h-3.5 text-stone-700" /> Filter By:
           </div>
 
-          {/* Course Filter */}
-          <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl border border-stone-200 text-xs">
-            <span className="text-stone-500 px-2 font-medium">Course:</span>
-            {(['ALL', 'JBT', 'B.Ed'] as const).map((c) => (
-              <button
-                key={c}
-                onClick={() => onCourseFilterChange(c)}
-                className={`px-3 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
-                  selectedCourseFilter === c
-                    ? 'bg-rose-800 text-stone-50 shadow-sm'
-                    : 'text-stone-500 hover:text-stone-800 hover:bg-stone-200/50'
-                }`}
-              >
-                {c === 'ALL' ? 'All Courses' : c}
-              </button>
-            ))}
-          </div>
+          {/* Course Filter — offered only in the combined overview */}
+          {courseScope === 'ALL' ? (
+            <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl border border-stone-200 text-xs">
+              <span className="text-stone-500 px-2 font-medium">Course:</span>
+              {(['ALL', 'JBT', 'B.Ed'] as const).map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setOverviewCourseFilter(c)}
+                  className={`px-3 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
+                    selectedCourseFilter === c
+                      ? 'bg-rose-800 text-stone-50 shadow-sm'
+                      : 'text-stone-500 hover:text-stone-800 hover:bg-stone-200/50'
+                  }`}
+                >
+                  {c === 'ALL' ? 'All Courses' : c}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 bg-stone-100 px-3 py-1.5 rounded-xl border border-stone-200 text-xs">
+              <span className="text-stone-500 font-medium">Course:</span>
+              <span className="font-bold text-stone-800">{courseScope} Program</span>
+            </div>
+          )}
 
           {/* Seat Type Filter */}
           {selectedCourseFilter !== 'ALL' && (

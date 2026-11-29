@@ -1,12 +1,13 @@
 import React from 'react';
-import type { CourseType } from '../types/feeSystem';
+import type { CourseScope } from '../types/feeSystem';
 import { DEFAULT_ACADEMIC_SESSIONS } from '../types/feeSystem';
-import { Building2, Search, Bell, LogOut, ChevronDown, Calendar, Database, Zap, X, Eye, RefreshCw } from 'lucide-react';
+import { Building2, Search, Bell, LogOut, Calendar, Database, Zap, X, Eye, RefreshCw, Lock, ArrowLeftRight } from 'lucide-react';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { INSTITUTION_CONFIG, COURSE_METADATA_MAP } from '../config/institutionConfig';
 
 interface NavbarHeaderProps {
-  selectedCourse: CourseType | 'ALL';
-  onCourseChange: (course: CourseType | 'ALL') => void;
+  selectedCourse: CourseScope;
+  onSwitchProgram: () => void;
   selectedSession: string;
   onSessionChange: (session: string) => void;
   staffName: string;
@@ -23,7 +24,7 @@ interface NavbarHeaderProps {
 
 export const NavbarHeader: React.FC<NavbarHeaderProps> = ({
   selectedCourse,
-  onCourseChange,
+  onSwitchProgram,
   selectedSession,
   onSessionChange,
   staffName: _staffName,
@@ -38,6 +39,14 @@ export const NavbarHeader: React.FC<NavbarHeaderProps> = ({
   lastSyncTime,
 }) => {
   const isSupabaseActive = isDbLive !== undefined ? isDbLive : isSupabaseConfigured();
+
+  // The active program is locked: it can only be changed from the Course Selection screen.
+  const programLabel = selectedCourse === 'ALL'
+    ? `${INSTITUTION_CONFIG.shortName} — All Programs`
+    : `${selectedCourse} Program Portal`;
+  const programDescription = selectedCourse === 'ALL'
+    ? 'Combined Read-Only Overview'
+    : (COURSE_METADATA_MAP[selectedCourse]?.description ?? 'Single Program Scope');
 
   const sessionsToDisplay = React.useMemo(() => {
     const list = availableSessions && availableSessions.length > 0 ? availableSessions : DEFAULT_ACADEMIC_SESSIONS;
@@ -97,18 +106,23 @@ export const NavbarHeader: React.FC<NavbarHeaderProps> = ({
 
           <div className="h-6 w-px bg-stone-200 hidden md:block" />
 
-          {/* Course Selector Dropdown */}
-          <div className="relative">
-            <select
-              value={selectedCourse}
-              onChange={(e) => onCourseChange(e.target.value as CourseType | 'ALL')}
-              className="bg-stone-50 border border-stone-200 text-stone-700 text-xs font-semibold rounded-xl px-3 py-2 pr-8 focus:outline-none focus:border-rose-800/50 cursor-pointer appearance-none shadow-sm transition-colors"
+          {/* Locked Program Badge & Switch Action (course changes happen on the selection screen only) */}
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-stone-50 border border-stone-200 shadow-sm">
+              <Lock className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+              <div className="leading-tight">
+                <p className="text-xs font-bold text-stone-900 whitespace-nowrap">{programLabel}</p>
+                <p className="text-[10px] text-stone-500 whitespace-nowrap hidden sm:block">{programDescription}</p>
+              </div>
+            </div>
+            <button
+              onClick={onSwitchProgram}
+              title="Back to the course program selection screen"
+              className="px-3 py-2 rounded-xl bg-stone-50 hover:bg-stone-100 border border-stone-200 hover:border-stone-300 text-stone-600 hover:text-rose-800 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
             >
-              <option value="ALL">All Courses (JBT & B.Ed)</option>
-              <option value="JBT">JBT (Junior Basic Training)</option>
-              <option value="B.Ed">B.Ed (Bachelor of Education)</option>
-            </select>
-            <ChevronDown className="w-4 h-4 text-stone-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Switch Program</span>
+            </button>
           </div>
         </div>
 

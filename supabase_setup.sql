@@ -53,8 +53,12 @@ CREATE TABLE IF NOT EXISTS public.audit_logs (
     action TEXT NOT NULL,
     details TEXT NOT NULL,
     staff_name TEXT NOT NULL,
+    course TEXT CHECK (course IN ('JBT', 'B.Ed')),
     type TEXT NOT NULL CHECK (type IN ('PAYMENT', 'STUDENT_ADD', 'STUDENT_EDIT', 'REMINDER', 'SETTINGS'))
 );
+
+-- Ensure 'course' column exists so each portal can filter its own audit trail
+ALTER TABLE public.audit_logs ADD COLUMN IF NOT EXISTS course TEXT;
 
 -- 3. Create 'fee_rules' Table (Drop legacy structure if it exists to ensure composite primary key)
 DROP TABLE IF EXISTS public.fee_rules CASCADE;

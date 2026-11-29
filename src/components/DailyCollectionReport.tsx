@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import type { Student, PaymentRecord, PaymentMode } from '../types/feeSystem';
+import type { Student, PaymentRecord, PaymentMode, CourseScope } from '../types/feeSystem';
 import {
   Calendar,
   Printer,
@@ -11,18 +11,23 @@ import {
   Search,
 } from 'lucide-react';
 import { formatCurrencyINR } from '../utils/exportUtils';
+import { getScopeLabel } from '../utils/courseScope';
 
 interface DailyCollectionReportProps {
   students: Student[];
   onViewReceipt: (student: Student, payment: PaymentRecord) => void;
   staffName: string;
+  /** Active portal scope: the incoming list is already limited to this program. */
+  courseScope?: CourseScope;
 }
 
 export const DailyCollectionReport: React.FC<DailyCollectionReportProps> = ({
   students,
   onViewReceipt,
   staffName,
+  courseScope = 'ALL',
 }) => {
+  const scopeLabel = getScopeLabel(courseScope);
   const todayStr = new Date().toISOString().split('T')[0];
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
   const [dateFilterMode, setDateFilterMode] = useState<'today' | 'custom' | 'all'>('today');
@@ -116,16 +121,21 @@ export const DailyCollectionReport: React.FC<DailyCollectionReportProps> = ({
               <Calendar className="w-6 h-6" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-[10px] font-extrabold uppercase tracking-widest text-stone-700 bg-stone-100 px-2 py-0.5 rounded border border-stone-200">
                   College Accountant Portal
                 </span>
-                <span className="text-stone-600">•</span>
+                <span className="text-[10px] font-extrabold uppercase tracking-widest text-rose-800 bg-rose-800/10 px-2 py-0.5 rounded border border-rose-800/20">
+                  {scopeLabel}
+                </span>
                 <span className="text-xs text-stone-500 font-mono">Date: {selectedDate}</span>
               </div>
               <h2 className="text-xl md:text-2xl font-extrabold text-stone-900 tracking-tight">
-                Daily Financial Collection Report & Audit Ledger
+                {scopeLabel} — Daily Collection Report
               </h2>
+              <p className="text-xs text-stone-500">
+                Every transaction below belongs to the {scopeLabel} scope of the active portal.
+              </p>
             </div>
           </div>
 
@@ -292,7 +302,7 @@ export const DailyCollectionReport: React.FC<DailyCollectionReportProps> = ({
                   <td colSpan={8} className="py-12 text-center text-stone-600">
                     <div className="max-w-xs mx-auto space-y-1">
                       <Calendar className="w-8 h-8 text-stone-600 mx-auto mb-2" />
-                      <p className="font-bold text-stone-700">No payment transactions logged for {selectedDate}</p>
+                      <p className="font-bold text-stone-700">No {scopeLabel} payment transactions logged for {selectedDate}</p>
                       <p className="text-[11px] text-stone-600">Select another date or switch to "All Records" view.</p>
                     </div>
                   </td>

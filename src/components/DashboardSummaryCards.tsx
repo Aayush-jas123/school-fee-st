@@ -1,13 +1,18 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import type { Student } from '../types/feeSystem';
+import type { Student, CourseScope } from '../types/feeSystem';
+import { getScopeLabel } from '../utils/courseScope';
 import { Users, IndianRupee, Wallet, Clock, CheckCircle, AlertTriangle, XCircle, TrendingUp } from 'lucide-react';
 
 interface DashboardSummaryCardsProps {
   students: Student[];
+  /** Active portal scope: captions the totals so it is clear which program they cover. */
+  courseScope?: CourseScope;
 }
 
-export const DashboardSummaryCards: React.FC<DashboardSummaryCardsProps> = ({ students }) => {
+export const DashboardSummaryCards: React.FC<DashboardSummaryCardsProps> = ({ students, courseScope = 'ALL' }) => {
+  const scopeLabel = getScopeLabel(courseScope);
+  const isScoped = courseScope !== 'ALL';
   const totalStudents = students.length;
   const totalFeeExpected = students.reduce((acc, s) => acc + s.totalFees, 0);
   const totalFeeCollected = students.reduce((acc, s) => acc + s.paidTillNow, 0);
@@ -32,7 +37,7 @@ export const DashboardSummaryCards: React.FC<DashboardSummaryCardsProps> = ({ st
       id: 'total_students',
       title: 'Total Students',
       value: totalStudents.toString(),
-      subtext: 'Enrolled in current selection',
+      subtext: isScoped ? `Enrolled in the ${courseScope} program` : 'Enrolled across all programs',
       icon: Users,
       accent: 'violet',
     },
@@ -111,8 +116,13 @@ export const DashboardSummaryCards: React.FC<DashboardSummaryCardsProps> = ({ st
             <TrendingUp className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-stone-900">Overall Fee Collection Progress</h3>
-            <p className="text-xs text-stone-500">Real-time breakdown based on current active filters</p>
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-bold text-stone-900">Overall Fee Collection Progress</h3>
+              <span className="px-2 py-0.5 rounded-md bg-rose-800/10 border border-rose-800/20 text-[10px] font-bold uppercase tracking-wider text-rose-800">
+                {scopeLabel}
+              </span>
+            </div>
+            <p className="text-xs text-stone-500">Real-time breakdown of {scopeLabel} records for the current active filters</p>
           </div>
         </div>
 

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import type { Student, PaymentRecord } from '../types/feeSystem';
+import type { Student, PaymentRecord, CourseScope } from '../types/feeSystem';
+import { filterStudentsByCourse, getScopeLabel } from '../utils/courseScope';
 import {
   Receipt,
   Search,
@@ -25,6 +26,8 @@ interface ReceiptCenterPanelProps {
   onGenerateReceipt: (student: Student) => void;
   onViewReceipt: (student: Student, payment: PaymentRecord) => void;
   isReadOnly: boolean;
+  /** Active portal scope: receipts are listed for this program only. */
+  courseScope?: CourseScope;
 }
 
 export const ReceiptCenterPanel: React.FC<ReceiptCenterPanelProps> = ({
@@ -37,11 +40,13 @@ export const ReceiptCenterPanel: React.FC<ReceiptCenterPanelProps> = ({
   onGenerateReceipt,
   onViewReceipt,
   isReadOnly,
+  courseScope = 'ALL',
 }) => {
+  const scopeLabel = getScopeLabel(courseScope);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const filteredStudents = useMemo(() => {
-    return students.filter((s) => {
+    return filterStudentsByCourse(students, courseScope).filter((s) => {
       if (receiptFilter !== 'ALL' && s.feeStatus !== receiptFilter) return false;
       if (receiptSearch.trim()) {
         const q = receiptSearch.trim().toLowerCase();
@@ -56,7 +61,7 @@ export const ReceiptCenterPanel: React.FC<ReceiptCenterPanelProps> = ({
       }
       return true;
     });
-  }, [students, receiptFilter, receiptSearch]);
+  }, [students, courseScope, receiptFilter, receiptSearch]);
 
   const totalCollected = filteredStudents.reduce((sum, s) => sum + s.paidTillNow, 0);
   const totalPending = filteredStudents.reduce((sum, s) => sum + s.remainingFees, 0);
@@ -88,9 +93,14 @@ export const ReceiptCenterPanel: React.FC<ReceiptCenterPanelProps> = ({
               <Receipt className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-lg font-extrabold text-stone-900">Fee Collection & Receipt Center</h3>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-lg font-extrabold text-stone-900">Fee Collection & Receipt Center</h3>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-800/10 text-rose-800 border border-rose-800/20">
+                  {scopeLabel}
+                </span>
+              </div>
               <p className="text-xs text-stone-500">
-                Collect fees, generate receipts, and view payment history for each student
+                Collect fees, generate receipts, and view payment history for {scopeLabel} students
               </p>
             </div>
           </div>

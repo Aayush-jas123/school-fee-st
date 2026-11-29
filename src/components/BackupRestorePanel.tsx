@@ -18,7 +18,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import type { Student, CourseFeeRule, AuditLogEntry } from '../types/feeSystem';
+import type { Student, CourseFeeRule, AuditLogEntry, CourseScope } from '../types/feeSystem';
 import { formatCurrencyINR } from '../utils/exportUtils';
 import { getStoredStudents, getStoredFeeRules, getStoredAuditLogs, saveStoredStudents, saveFeeRules, saveStoredAuditLogs, resetToDemoData } from '../utils/storage';
 import { syncAllStudentsToDB, saveFeeRulesToDB } from '../services/supabaseService';
@@ -29,6 +29,8 @@ interface BackupRestorePanelProps {
   auditLogs: AuditLogEntry[];
   onRestore: (students: Student[], feeRules: CourseFeeRule[]) => void;
   isReadOnly?: boolean;
+  /** Portal the panel was opened from — backups themselves stay institution-wide. */
+  courseScope?: CourseScope;
 }
 
 interface BackupData {
@@ -46,6 +48,7 @@ export const BackupRestorePanel: React.FC<BackupRestorePanelProps> = ({
   auditLogs,
   onRestore,
   isReadOnly = false,
+  courseScope = 'ALL',
 }) => {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [restoreStatus, setRestoreStatus] = useState<'idle' | 'success' | 'error'>('idle');
@@ -225,8 +228,17 @@ export const BackupRestorePanel: React.FC<BackupRestorePanelProps> = ({
               <Database className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-stone-900">Backup & Data Center</h2>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-xl font-bold text-stone-900">Backup & Data Center</h2>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-stone-100 text-stone-700 border border-stone-200">
+                  Institution-wide (all programs)
+                </span>
+              </div>
               <p className="text-xs text-stone-500 mt-0.5">Download backups, restore data, and view session-wise records</p>
+              <p className="text-[11px] text-stone-400 mt-0.5">
+                A backup always covers every program{courseScope !== 'ALL' ? `, even though you are currently in the ${courseScope} portal` : ''}
+                — a partial backup would break restore integrity.
+              </p>
             </div>
           </div>
 

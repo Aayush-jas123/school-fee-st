@@ -1,18 +1,22 @@
 import React, { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import type { Student, CourseType, SeatType, PeriodName } from '../types/feeSystem';
+import type { Student, CourseType, SeatType, PeriodName, CourseFeeRule } from '../types/feeSystem';
 import { getSeatTypesForCourse, getPeriodsForCourse, getPeriodYear, DEFAULT_ACADEMIC_SESSIONS } from '../types/feeSystem';
-import { X, UserPlus, GraduationCap, BookOpen, CheckCircle2, Armchair } from 'lucide-react';
+import { X, UserPlus, GraduationCap, BookOpen, CheckCircle2, Armchair, Lock } from 'lucide-react';
 import { DEFAULT_FEE_RULES } from '../utils/storage';
 
 interface AddStudentModalProps {
   onClose: () => void;
   onAddStudent: (newStudent: Student) => void;
   availableSessions?: string[];
+  /** Program of the active portal: admissions cannot be filed under another course. */
+  lockedCourse?: CourseType;
+  /** Live fee rules of the active program, used to pre-fill the prescribed fee. */
+  feeRules?: CourseFeeRule[];
 }
 
-export const AddStudentModal: React.FC<AddStudentModalProps> = ({ onClose, onAddStudent, availableSessions }) => {
-  const [course, setCourse] = useState<CourseType>('JBT');
+export const AddStudentModal: React.FC<AddStudentModalProps> = ({ onClose, onAddStudent, availableSessions, lockedCourse, feeRules }) => {
+  const [course, setCourse] = useState<CourseType>(lockedCourse ?? 'JBT');
   const [name, setName] = useState('');
   const [fatherName, setFatherName] = useState('');
   const [phone, setPhone] = useState('');
@@ -26,12 +30,20 @@ export const AddStudentModal: React.FC<AddStudentModalProps> = ({ onClose, onAdd
   const [whatsappNo, setWhatsappNo] = useState('');
   const [stream, setStream] = useState<string>('Arts');
   const [rollNoInput, setRollNoInput] = useState('');
-  const [seatType, setSeatType] = useState<SeatType>('Normal');
+  const [seatType, setSeatType] = useState<SeatType>(lockedCourse === 'B.Ed' ? 'Normal' : 'Subsidised');
 
   // Available seat types for selected course
   const availableSeatTypes = useMemo(() => getSeatTypesForCourse(course), [course]);
   // Available periods for selected course
   const availablePeriods = useMemo(() => getPeriodsForCourse(course), [course]);
+
+  // Pin the program whenever the portal is scoped to a single course
+  React.useEffect(() => {
+    if (lockedCourse) {
+      setCourse(lockedCourse);
+      setSeatType(lockedCourse === 'B.Ed' ? 'Normal' : 'Subsidised');
+    }
+  }, [lockedCourse]);
 
   // Reset currentPeriod when course changes
   React.useEffect(() => {
@@ -39,10 +51,16 @@ export const AddStudentModal: React.FC<AddStudentModalProps> = ({ onClose, onAdd
     setCurrentPeriod(periods[0]);
   }, [course]);
 
-  // Derive total fee based on selected course + seat type
-  const currentFeeRule = DEFAULT_FEE_RULES.find((r) => r.course === course) || DEFAULT_FEE_RULES[0];
+  // Derive total fee from the live rule of the selected course + session + seat type
+  const ruleSource = feeRules && feeRules.length > 0 ? feeRules : DEFAULT_FEE_RULES;
+  const currentFeeRule =
+    ruleSource.find((r) => r.course === course && r.session === session) ||
+    ruleSource.find((r) => r.course === course) ||
+    DEFAULT_FEE_RULES.find((r) => r.course === course) ||
+    DEFAULT_FEE_RULES[0];
   const seatAdditional = currentFeeRule.seatTypeFees?.find((sf) => sf.seatType === seatType)?.additionalFee || 0;
-  const defaultTotalFee = (course === 'JBT' ? 65000 : 78000) + seatAdditional;
+  const categoryDiscount = currentFeeRule.scholarshipDiscounts?.[category] || 0;
+  const defaultTotalFee = Math.max(0, currentFeeRule.tuitionFee + seatAdditional - categoryDiscount);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -141,46 +159,68 @@ export const AddStudentModal: React.FC<AddStudentModalProps> = ({ onClose, onAdd
 
         {/* Admission Form */}
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-          {/* Course Program Selection */}
+          {/* Course Program Selection — locked to the active program portal */}
           <div>
-            <label className="block text-stone-700 font-medium mb-1.5">Select Program Course</label>
-            <div className="grid grid-cols-2 gap-4">
-              <button
-                type="button"
-                onClick={() => { setCourse('JBT'); setSeatType('Subsidised'); }}
-                className={`p-4 rounded-2xl border text-left flex items-center gap-3 transition-all ${
-                  course === 'JBT'
-                    ? 'bg-rose-800 border-rose-800 text-stone-50 shadow-lg shadow-rose-800/15 ring-1 ring-rose-800'
-                    : 'bg-stone-50/60 border-stone-200 text-stone-500 hover:border-stone-300'
-                }`}
-              >
-                <div className="w-9 h-9 rounded-xl bg-stone-100 text-stone-700 flex items-center justify-center font-bold">
-                  <GraduationCap className="w-5 h-5" />
+            <label className="block text-stone-700 font-medium mb-1.5">
+              {lockedCourse ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-stone-500" /> Program Course ({lockedCourse} Portal)
+                </span>
+              ) : (
+                'Select Program Course'
+              )}
+            </label>
+            {lockedCourse ? (
+              <div className="flex items-center gap-3 p-4 rounded-2xl border border-stone-200 bg-stone-50/60">
+                <div className="w-9 h-9 rounded-xl bg-rose-800 text-stone-50 flex items-center justify-center font-bold shrink-0">
+                  {lockedCourse === 'JBT' ? <GraduationCap className="w-5 h-5" /> : <BookOpen className="w-5 h-5" />}
                 </div>
                 <div>
-                  <h4 className="font-bold text-sm text-stone-900">JBT Course</h4>
-                  <p className="text-[11px] text-stone-500">2 Years Diploma • Annual Fee: ₹65,000</p>
+                  <h4 className="font-bold text-sm text-stone-900">{lockedCourse} Course</h4>
+                  <p className="text-[11px] text-stone-500">
+                    {lockedCourse === 'JBT' ? '2 Years Diploma' : '2 Years Degree'} • admissions in this portal are filed under {lockedCourse} only
+                  </p>
                 </div>
-              </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-4">
+                <button
+                  type="button"
+                  onClick={() => { setCourse('JBT'); setSeatType('Subsidised'); }}
+                  className={`p-4 rounded-2xl border text-left flex items-center gap-3 transition-all ${
+                    course === 'JBT'
+                      ? 'bg-rose-800 border-rose-800 text-stone-50 shadow-lg shadow-rose-800/15 ring-1 ring-rose-800'
+                      : 'bg-stone-50/60 border-stone-200 text-stone-500 hover:border-stone-300'
+                  }`}
+                >
+                  <div className="w-9 h-9 rounded-xl bg-stone-100 text-stone-700 flex items-center justify-center font-bold">
+                    <GraduationCap className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-sm text-stone-900">JBT Course</h4>
+                    <p className="text-[11px] text-stone-500">2 Years Diploma</p>
+                  </div>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => { setCourse('B.Ed'); setSeatType('Normal'); }}
-                className={`p-4 rounded-2xl border text-left flex items-center gap-3 transition-all ${
-                  course === 'B.Ed'
-                    ? 'bg-rose-800 border-rose-800 text-stone-50 shadow-lg shadow-rose-800/15 ring-1 ring-rose-800'
-                    : 'bg-stone-50/60 border-stone-200 text-stone-500 hover:border-stone-300'
-                }`}
-              >
-                <div className="w-9 h-9 rounded-xl bg-stone-100 text-stone-700 flex items-center justify-center font-bold">
-                  <BookOpen className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-sm text-stone-900">B.Ed Course</h4>
-                  <p className="text-[11px] text-stone-500">2 Years Degree • Annual Fee: ₹78,000</p>
-                </div>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => { setCourse('B.Ed'); setSeatType('Normal'); }}
+                  className={`p-4 rounded-2xl border text-left flex items-center gap-3 transition-all ${
+                    course === 'B.Ed'
+                      ? 'bg-rose-800 border-rose-800 text-stone-50 shadow-lg shadow-rose-800/15 ring-1 ring-rose-800'
+                      : 'bg-stone-50/60 border-stone-200 text-stone-500 hover:border-stone-300'
+                  }`}
+                >
+                  <div className="w-9 h-9 rounded-xl bg-stone-100 text-stone-700 flex items-center justify-center font-bold">
+                    <BookOpen className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-sm text-stone-900">B.Ed Course</h4>
+                    <p className="text-[11px] text-stone-500">2 Years Degree</p>
+                  </div>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Seat Type Selection */}

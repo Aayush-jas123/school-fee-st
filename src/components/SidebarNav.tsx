@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import type { CourseType } from '../types/feeSystem';
+import type { CourseScope } from '../types/feeSystem';
 import {
   LayoutDashboard,
   Grid,
@@ -15,13 +15,14 @@ import {
   Database,
   PanelLeftClose,
   PanelLeftOpen,
+  Lock,
 } from 'lucide-react';
 
 interface SidebarNavProps {
   currentTab: string;
   onTabChange: (tab: string) => void;
   onOpenCourseSelect: () => void;
-  selectedCourse: CourseType | 'ALL';
+  selectedCourse: CourseScope;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
 }
@@ -126,14 +127,14 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           </nav>
         </div>
 
-        {/* Quick Program Links */}
+        {/* Program Portals — a course portal lists only its own program, the overview lists both */}
         {!collapsed && (
           <div>
             <p className="px-3 text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-2">
-              Quick Program Switch
+              {selectedCourse === 'ALL' ? 'Program Portals (Read-Only)' : 'This Program Portal'}
             </p>
             <div className="space-y-0.5">
-              {['JBT', 'B.Ed'].map((c) => (
+              {(selectedCourse === 'ALL' ? ['JBT', 'B.Ed'] : [selectedCourse]).map((c) => (
                 <motion.button
                   key={c}
                   whileHover={{ x: 2 }}
@@ -141,10 +142,21 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                   className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-stone-500 hover:text-stone-700 hover:bg-stone-100 transition-all duration-200 cursor-pointer"
                 >
                   <span>{c} Course Portal</span>
-                  <span className="w-2 h-2 rounded-full bg-rose-800" />
+                  {selectedCourse === 'ALL' ? (
+                    <span className="w-2 h-2 rounded-full bg-stone-300" />
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-800 uppercase tracking-wider">
+                      <Lock className="w-3 h-3" /> Active
+                    </span>
+                  )}
                 </motion.button>
               ))}
             </div>
+            {selectedCourse !== 'ALL' && (
+              <p className="px-3 text-[10px] text-stone-400 mt-1.5 leading-relaxed">
+                This portal only loads {selectedCourse} records. Use “Switch Program” in the header to enter another program.
+              </p>
+            )}
           </div>
         )}
       </div>

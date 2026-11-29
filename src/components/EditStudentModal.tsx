@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import type { Student, CourseType, FeeStatusType } from '../types/feeSystem';
 import { getSeatTypesForCourse, buildPeriodFeeSlots, DEFAULT_ACADEMIC_SESSIONS } from '../types/feeSystem';
-import { X, Save, CheckCircle2, Armchair, Trash2, AlertTriangle } from 'lucide-react';
+import { X, Save, CheckCircle2, Armchair, Trash2, AlertTriangle, Lock } from 'lucide-react';
 import { DEFAULT_FEE_RULES } from '../utils/storage';
 
 interface EditStudentModalProps {
@@ -10,9 +10,11 @@ interface EditStudentModalProps {
   onSave: (updatedStudent: Student) => void;
   onDelete?: (studentId: string, registrationNo?: string, studentName?: string, courseName?: string) => void;
   availableSessions?: string[];
+  /** Program of the active portal: a student can never be moved to another course from here. */
+  lockedCourse?: CourseType;
 }
 
-export const EditStudentModal: React.FC<EditStudentModalProps> = ({ student, onClose, onSave, onDelete, availableSessions }) => {
+export const EditStudentModal: React.FC<EditStudentModalProps> = ({ student, onClose, onSave, onDelete, availableSessions, lockedCourse }) => {
   const [formData, setFormData] = useState<Student>(() => (student ? { ...student } : ({} as Student)));
   const [showToast, setShowToast] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -174,22 +176,36 @@ export const EditStudentModal: React.FC<EditStudentModalProps> = ({ student, onC
               />
             </div>
 
-            {/* Course Program */}
+            {/* Course Program — read-only inside a program portal */}
             <div>
-              <label className="block text-stone-500 font-semibold mb-1">Course Program</label>
-              <select
-                value={formData.course}
-                onChange={(e) => {
-                  const newCourse = e.target.value as CourseType;
-                  const defaultSeat = newCourse === 'B.Ed' ? 'Normal' : 'Subsidised';
-                  handleChange('course', newCourse);
-                  handleChange('seatType', defaultSeat);
-                }}
-                className="w-full bg-stone-50/60 border border-stone-200 rounded-xl px-3 py-2 text-stone-900 font-medium focus:border-rose-800/50 focus:outline-none cursor-pointer"
-              >
-                <option value="JBT">JBT (Junior Basic Training)</option>
-                <option value="B.Ed">B.Ed (Bachelor of Education)</option>
-              </select>
+              <label className="block text-stone-500 font-semibold mb-1">
+                {lockedCourse ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Lock className="w-3 h-3 text-stone-500" /> Course Program ({lockedCourse} Portal)
+                  </span>
+                ) : (
+                  'Course Program'
+                )}
+              </label>
+              {lockedCourse ? (
+                <div className="w-full bg-stone-100 border border-stone-200 rounded-xl px-3 py-2 text-stone-700 font-bold text-sm">
+                  {formData.course === 'JBT' ? 'JBT (Junior Basic Training)' : 'B.Ed (Bachelor of Education)'}
+                </div>
+              ) : (
+                <select
+                  value={formData.course}
+                  onChange={(e) => {
+                    const newCourse = e.target.value as CourseType;
+                    const defaultSeat = newCourse === 'B.Ed' ? 'Normal' : 'Subsidised';
+                    handleChange('course', newCourse);
+                    handleChange('seatType', defaultSeat);
+                  }}
+                  className="w-full bg-stone-50/60 border border-stone-200 rounded-xl px-3 py-2 text-stone-900 font-medium focus:border-rose-800/50 focus:outline-none cursor-pointer"
+                >
+                  <option value="JBT">JBT (Junior Basic Training)</option>
+                  <option value="B.Ed">B.Ed (Bachelor of Education)</option>
+                </select>
+              )}
             </div>
 
             {/* Seat Type */}

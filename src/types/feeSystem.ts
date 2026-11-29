@@ -1,5 +1,8 @@
 export type CourseType = 'JBT' | 'B.Ed';
 
+// Portal scope: a specific program, or 'ALL' for the combined read-only overview
+export type CourseScope = CourseType | 'ALL';
+
 // Seat types per course
 export type BEdSeatType = 'Normal' | 'Management';
 export type JBTSeatType = 'Subsidised' | 'Non-Subsidised' | 'Management';
@@ -165,6 +168,8 @@ export interface AuditLogEntry {
   details: string;
   staffName: string;
   type: 'PAYMENT' | 'STUDENT_ADD' | 'STUDENT_EDIT' | 'REMINDER' | 'SETTINGS' | 'SYSTEM';
+  // Program the entry belongs to; absent on legacy rows and system-level events
+  course?: CourseType;
 }
 
 export interface CourseFeeRule {

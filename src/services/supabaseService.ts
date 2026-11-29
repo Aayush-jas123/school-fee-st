@@ -416,6 +416,7 @@ export async function fetchAuditLogsFromDB(): Promise<AuditLogEntry[]> {
           action: row.action,
           details: row.details,
           staffName: row.staff_name || row.staffName || 'Accounts Office',
+          course: (row.course === 'JBT' || row.course === 'B.Ed') ? row.course : undefined,
           type: (['PAYMENT', 'STUDENT_ADD', 'STUDENT_EDIT', 'REMINDER', 'SETTINGS', 'SYSTEM'].includes(row.type)
             ? row.type
             : 'SETTINGS') as AuditLogEntry['type'],
@@ -466,6 +467,7 @@ export async function addAuditLogToDB(entry: Omit<AuditLogEntry, 'id' | 'timesta
         action: entry.action,
         details: entry.details,
         staff_name: staffName,
+        course: entry.course ?? null,
         type: allowedType,
       };
       const { error } = await supabase.from('audit_logs').insert([row]);

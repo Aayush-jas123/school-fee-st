@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import {
   Upload, FileText, FileSpreadsheet, X, ChevronRight, ChevronLeft,
   CheckCircle2, AlertCircle, Loader2, Users, BookOpen, GraduationCap,
-  Calendar, Tag, Trash2, Eye,
+  Calendar, Tag, Trash2, Eye, Lock,
 } from 'lucide-react';
 import type { Student, CourseType } from '../types/feeSystem';
 import { DEFAULT_ACADEMIC_SESSIONS } from '../types/feeSystem';
@@ -14,6 +14,8 @@ interface ImportDataModalProps {
   onClose: () => void;
   onImport: (students: Student[]) => void;
   existingStudentIds?: Set<string>;
+  /** Program of the active portal: files can only be imported into this course. */
+  lockedCourse?: CourseType;
 }
 
 type ImportStep = 'upload' | 'configure' | 'preview' | 'importing';
@@ -25,11 +27,18 @@ const COURSE_OPTIONS: { value: CourseType; label: string; icon: typeof BookOpen 
   { value: 'JBT', label: 'JBT', icon: GraduationCap },
 ];
 
-export function ImportDataModal({ onClose, onImport, existingStudentIds }: ImportDataModalProps) {
+// Mirrors the portal's own naming so "D.El.Ed" spreadsheets land in the JBT program
+const detectCourseFromFileName = (fileName: string): CourseType | null => {
+  if (/d\.?el\.?ed|jbt/i.test(fileName)) return 'JBT';
+  if (/b\.?ed/i.test(fileName)) return 'B.Ed';
+  return null;
+};
+
+export function ImportDataModal({ onClose, onImport, existingStudentIds, lockedCourse }: ImportDataModalProps) {
   const [step, setStep] = useState<ImportStep>('upload');
   const [file, setFile] = useState<File | null>(null);
   const [fileType, setFileType] = useState<'pdf' | 'excel' | null>(null);
-  const [course, setCourse] = useState<CourseType>('B.Ed');
+  const [course, setCourse] = useState<CourseType>(lockedCourse ?? 'B.Ed');
   const [session, setSession] = useState<string>('2024-2025');
   const [parsedStudents, setParsedStudents] = useState<Student[]>([]);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
@@ -46,10 +55,18 @@ export function ImportDataModal({ onClose, onImport, existingStudentIds }: Impor
     const ext = f.name.split('.').pop()?.toLowerCase();
 
     // Auto-detect course from filename (e.g. D.El.Ed, JBT, B.Ed)
-    if (/d\.?el\.?ed|jbt/i.test(f.name)) {
-      setCourse('JBT');
-    } else if (/b\.?ed/i.test(f.name)) {
-      setCourse('B.Ed');
+    const detectedCourse = detectCourseFromFileName(f.name);
+    if (lockedCourse) {
+      // Never re-tag records into another program: block a mismatched file instead.
+      if (detectedCourse && detectedCourse !== lockedCourse) {
+        setError(
+          `This file looks like ${detectedCourse} data. Switch to the ${detectedCourse} portal to import it — ${lockedCourse} imports can only create ${lockedCourse} students.`
+        );
+        return;
+      }
+      setCourse(lockedCourse);
+    } else if (detectedCourse) {
+      setCourse(detectedCourse);
     }
 
     // Auto-detect session from filename (e.g. 24-26 -> 2024-2026, 2024-2026, 2024-25, etc.)
@@ -74,7 +91,7 @@ export function ImportDataModal({ onClose, onImport, existingStudentIds }: Impor
     } else {
       setError('Please select a PDF, Excel (.xlsx/.xls), or CSV file.');
     }
-  }, []);
+  }, [lockedCourse]);
 
   // Drag & Drop handlers
   const handleDragOver = (e: React.DragEvent) => { e.preventDefault(); setIsDragging(true); };
@@ -285,15 +302,24 @@ export function ImportDataModal({ onClose, onImport, existingStudentIds }: Impor
                 </button>
               </div>
 
-              {/* Course Selection */}
+              {/* Course Selection — pinned to the active program portal */}
               <div>
-                <label className="text-xs font-bold text-stone-500 uppercase tracking-wider mb-2 block">Program / Course</label>
-                <div className="grid grid-cols-2 gap-3">
-                  {COURSE_OPTIONS.map(opt => (
+                <label className="text-xs font-bold text-stone-500 uppercase tracking-wider mb-2 block">
+                  {lockedCourse ? `Program / Course (${lockedCourse} Portal)` : 'Program / Course'}
+                </label>
+                <div className={`grid gap-3 ${lockedCourse ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                  {(lockedCourse
+                    ? COURSE_OPTIONS.filter((opt) => opt.value === lockedCourse)
+                    : COURSE_OPTIONS
+                  ).map(opt => (
                     <button
                       key={opt.value}
-                      onClick={() => setCourse(opt.value)}
-                      className={`flex items-center gap-3 p-4 rounded-2xl border transition-all cursor-pointer ${
+                      type="button"
+                      onClick={() => { if (!lockedCourse) setCourse(opt.value); }}
+                      disabled={!!lockedCourse}
+                      className={`flex items-center gap-3 p-4 rounded-2xl border transition-all ${
+                        lockedCourse ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'
+                      } ${
                         course === opt.value
                           ? 'border-stone-400 bg-stone-100 text-stone-900'
                           : 'border-stone-200 bg-stone-50 text-stone-500 hover:border-stone-300'
@@ -301,9 +327,19 @@ export function ImportDataModal({ onClose, onImport, existingStudentIds }: Impor
                     >
                       <opt.icon className={`w-5 h-5 ${course === opt.value ? 'text-stone-700' : 'text-stone-600'}`} />
                       <span className="font-semibold text-sm">{opt.label}</span>
+                      {lockedCourse && course === opt.value && (
+                        <span className="ml-auto inline-flex items-center gap-1 text-[10px] font-bold text-stone-600 uppercase tracking-wider">
+                          <Lock className="w-3 h-3" /> Locked to this portal
+                        </span>
+                      )}
                     </button>
                   ))}
                 </div>
+                {lockedCourse && (
+                  <p className="text-[11px] text-stone-500 mt-2">
+                    Records from a {lockedCourse} file are tagged {lockedCourse}. Importing another program's file requires switching portals.
+                  </p>
+                )}
               </div>
 
               {/* Session Selection */}

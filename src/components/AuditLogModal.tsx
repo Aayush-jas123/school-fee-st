@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import type { AuditLogEntry } from '../types/feeSystem';
+import type { AuditLogEntry, CourseScope } from '../types/feeSystem';
+import { inferCourseFromLog, getScopeLabel } from '../utils/courseScope';
 import {
   X,
   ShieldCheck,
@@ -13,15 +14,19 @@ import {
   RefreshCw,
   Download,
   Filter,
+  Lock,
 } from 'lucide-react';
 
 interface AuditLogModalProps {
   logs: AuditLogEntry[];
   onClose: () => void;
   onRefresh?: () => Promise<void> | void;
+  /** Program of the active portal: a course portal receives only its own trail. */
+  courseScope?: CourseScope;
 }
 
-export const AuditLogModal: React.FC<AuditLogModalProps> = ({ logs, onClose, onRefresh }) => {
+export const AuditLogModal: React.FC<AuditLogModalProps> = ({ logs, onClose, onRefresh, courseScope = 'ALL' }) => {
+  const scopeLabel = getScopeLabel(courseScope);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedType, setSelectedType] = useState<string>('ALL');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -68,14 +73,21 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ logs, onClose, onR
     });
   }, [logs, selectedType, searchTerm]);
 
+  // Entries with no resolvable program (login, sync, legacy rows) stay overview-only
+  const unattributedCount = useMemo(
+    () => (courseScope === 'ALL' ? logs.filter((log) => !inferCourseFromLog(log)).length : 0),
+    [logs, courseScope]
+  );
+
   const handleExportCSV = () => {
-    const headers = ['Log ID', 'Timestamp (ISO)', 'Date & Time', 'Action', 'Category', 'Operator', 'Details'];
+    const headers = ['Log ID', 'Timestamp (ISO)', 'Date & Time', 'Action', 'Category', 'Program', 'Operator', 'Details'];
     const rows = filteredLogs.map((l) => [
       l.id,
       l.timestamp,
       new Date(l.timestamp).toLocaleString('en-IN'),
       `"${(l.action || '').replace(/"/g, '""')}"`,
       l.type,
+      inferCourseFromLog(l) ?? 'Unassigned',
       `"${(l.staffName || (l as any).staff_name || 'System Admin').replace(/"/g, '""')}"`,
       `"${(l.details || '').replace(/"/g, '""')}"`,
     ]);
@@ -100,13 +112,21 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ logs, onClose, onR
               <ShieldCheck className="w-6 h-6" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-xl font-extrabold text-stone-900 tracking-tight">System Audit & Transaction Logs</h2>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-800/10 text-rose-800 border border-rose-800/20">
                   {logs.length} Total
                 </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-stone-100 text-stone-700 border border-stone-200">
+                  {courseScope !== 'ALL' && <Lock className="w-2.5 h-2.5" />}
+                  {scopeLabel}
+                </span>
               </div>
-              <p className="text-xs text-stone-500">Live chronological trail of fee collections, admissions, and system modifications</p>
+              <p className="text-xs text-stone-500">
+                {courseScope === 'ALL'
+                  ? 'Live chronological trail of fee collections, admissions, and system modifications across both programs'
+                  : `Only entries attributed to the ${courseScope} program are listed in this portal`}
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -181,6 +201,14 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ logs, onClose, onR
               </button>
             ))}
           </div>
+
+          {unattributedCount > 0 && (
+            <p className="text-[11px] text-stone-500">
+              <strong className="text-stone-700">{unattributedCount}</strong>{' '}
+              {unattributedCount === 1 ? 'entry is' : 'entries are'} system-level or legacy records without a program tag, so they are
+              listed only in this overview.
+            </p>
+          )}
         </div>
 
         {/* Logs Timeline */}
@@ -188,12 +216,13 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ logs, onClose, onR
           {filteredLogs.length === 0 ? (
             <div className="py-14 text-center text-stone-500 space-y-2">
               <Filter className="w-8 h-8 text-stone-300 mx-auto" />
-              <p className="font-semibold text-sm">No audit logs match current filters</p>
+              <p className="font-semibold text-sm">No {scopeLabel} audit logs match current filters</p>
               <p className="text-xs text-stone-400">Try clearing search terms or selecting a different category</p>
             </div>
           ) : (
             filteredLogs.map((log) => {
               const operator = log.staffName || (log as any).staff_name || 'System Admin';
+              const logCourse = inferCourseFromLog(log);
               return (
                 <div
                   key={log.id}
@@ -209,6 +238,18 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ logs, onClose, onR
                         <span className="text-[10px] text-stone-500 font-mono">({log.id})</span>
                         <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded bg-stone-200 text-stone-700">
                           {log.type}
+                        </span>
+                        <span
+                          title={logCourse ? `Logged from the ${logCourse} program` : 'System-level entry with no program attribution'}
+                          className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded border ${
+                            logCourse === 'JBT'
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              : logCourse === 'B.Ed'
+                              ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                              : 'bg-stone-50 text-stone-500 border-stone-200'
+                          }`}
+                        >
+                          {logCourse ?? 'System'}
                         </span>
                       </div>
                       <p className="text-stone-700 mt-1 text-[11.5px] leading-relaxed break-words">{log.details}</p>
@@ -241,7 +282,7 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ logs, onClose, onR
         <div className="pt-3.5 mt-3 border-t border-stone-200 flex items-center justify-between text-xs shrink-0">
           <p className="text-stone-500 text-[11px]">
             Showing <strong className="text-stone-800">{filteredLogs.length}</strong> of{' '}
-            <strong className="text-stone-800">{logs.length}</strong> recorded audit transactions
+            <strong className="text-stone-800">{logs.length}</strong> {scopeLabel} audit transactions
           </p>
           <button
             onClick={onClose}

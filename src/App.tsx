@@ -3,6 +3,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type { CourseType, FeeStatusType, Student, CourseStat, PaymentRecord, CourseFeeRule, AuditLogEntry } from './types/feeSystem';
 import { buildPeriodFeeSlots, getAllAvailableSessions } from './types/feeSystem';
 import { COURSE_DEFINITIONS } from './data/mockStudents';
+import {
+  filterStudentsByCourse,
+  filterRulesByCourse,
+  filterAuditLogsByScope,
+  getScopeLabel,
+} from './utils/courseScope';
 import { LoginPage } from './views/LoginPage';
 import { CourseSelectionPage } from './views/CourseSelectionPage';
 import { NavbarHeader } from './components/NavbarHeader';
@@ -256,10 +262,12 @@ export function App() {
     }
   };
 
-  const handleCourseChange = (course: CourseType | 'ALL') => {
-    setSelectedCourse(course);
+  // Leaving the portal back to the program picker (the navbar no longer exposes a course switcher)
+  const handleSwitchProgram = () => {
+    setActiveView('course_select');
+    setCurrentTab('dashboard');
     try {
-      localStorage.setItem('shanti_selected_course', course);
+      localStorage.setItem('shanti_active_view', 'course_select');
     } catch {}
   };
 
@@ -300,10 +308,27 @@ export function App() {
     });
   }, [students, selectedCourse, selectedSession]);
 
-  // Compute available sessions from standard institutional sessions, fee rules, and student data (sorted descending)
+  // Program-scoped collections: every feature reads through these so a course portal
+  // never leaks records, rules or logs belonging to the other program.
+  const scopedStudents = useMemo(
+    () => filterStudentsByCourse(students, selectedCourse),
+    [students, selectedCourse],
+  );
+
+  const scopedFeeRules = useMemo(
+    () => filterRulesByCourse(feeRules, selectedCourse),
+    [feeRules, selectedCourse],
+  );
+
+  const scopedAuditLogs = useMemo(
+    () => filterAuditLogsByScope(auditLogs, selectedCourse),
+    [auditLogs, selectedCourse],
+  );
+
+  // Compute available sessions from the active program's standard sessions, fee rules and student data (sorted descending)
   const availableSessions = useMemo(() => {
-    return getAllAvailableSessions(students, feeRules);
-  }, [students, feeRules]);
+    return getAllAvailableSessions(scopedStudents, scopedFeeRules);
+  }, [scopedStudents, scopedFeeRules]);
 
   // Handle saving edited student record
   const handleSaveStudent = async (updatedStudent: Student) => {
@@ -318,6 +343,7 @@ export function App() {
       details: `Updated fee record for ${studentWithTimestamp.name} (${studentWithTimestamp.registrationNo})`,
       staffName,
       type: 'STUDENT_EDIT',
+      course: studentWithTimestamp.course,
     });
     refreshAuditLogs();
     showToast(`Updated student profile for ${studentWithTimestamp.name}`);
@@ -345,6 +371,7 @@ export function App() {
       details: `Removed ${studentName || 'Student'} (${registrationNo || studentId}) from ${courseName || 'Course'} program`,
       staffName,
       type: 'STUDENT_EDIT',
+      course: courseName === 'JBT' || courseName === 'B.Ed' ? courseName : undefined,
     });
     refreshAuditLogs();
 
@@ -363,10 +390,8 @@ export function App() {
     setStudents(updated);
     saveStoredStudents(updated);
 
-    // 2. Adjust course and session filter so user sees the new student immediately
-    if (studentWithTimestamp.course && selectedCourse !== 'ALL' && selectedCourse !== studentWithTimestamp.course) {
-      setSelectedCourse(studentWithTimestamp.course);
-    }
+    // 2. Keep the session filter aligned so the user sees the new student immediately.
+    //    The course can never differ: admissions are locked to the active program portal.
     if (studentWithTimestamp.session && selectedSession !== 'ALL' && selectedSession !== studentWithTimestamp.session) {
       setSelectedSession(studentWithTimestamp.session);
     }
@@ -378,6 +403,7 @@ export function App() {
       details: `Enrolled ${studentWithTimestamp.name} into ${studentWithTimestamp.course} program (${studentWithTimestamp.registrationNo})`,
       staffName,
       type: 'STUDENT_ADD',
+      course: studentWithTimestamp.course,
     });
     refreshAuditLogs();
     showToast(`Successfully enrolled ${studentWithTimestamp.name} in ${studentWithTimestamp.course} program!`);
@@ -396,6 +422,7 @@ export function App() {
       details: `Collected ${formatCurrencyINR(paymentRecord.amount)} via ${paymentRecord.mode} for ${studentWithTimestamp.name} (${paymentRecord.id})`,
       staffName,
       type: 'PAYMENT',
+      course: studentWithTimestamp.course,
     });
     refreshAuditLogs();
     setPrintableReceiptData({ student: studentWithTimestamp, payment: paymentRecord });
@@ -409,6 +436,7 @@ export function App() {
       details: `Opened WhatsApp share for receipt ${payment.id} - ${formatCurrencyINR(payment.amount)} for ${student.name} (${student.registrationNo})`,
       staffName,
       type: 'REMINDER',
+      course: student.course,
     });
     refreshAuditLogs();
     showToast(`Receipt ${payment.id} prepared for WhatsApp delivery to ${student.name}`);
@@ -423,28 +451,38 @@ export function App() {
       details: `Dispatched ${channel} overdue reminder notice to ${updatedStudent.name}`,
       staffName,
       type: 'REMINDER',
+      course: updatedStudent.course,
     });
     refreshAuditLogs();
     showToast(`Dispatched ${channel} fee reminder to ${updatedStudent.name}`);
   };
 
-  // Handle updating fee rules
+  // Handle updating fee rules — the configurator only ever submits the active program's rules,
+  // so out-of-program rules must be preserved rather than overwritten.
   const handleSaveFeeRules = async (updatedRules: CourseFeeRule[]) => {
-    setFeeRules(updatedRules);
-    await saveFeeRulesToDB(updatedRules);
+    const mergedRules =
+      selectedCourse === 'ALL'
+        ? updatedRules
+        : [...feeRules.filter((r) => r.course !== selectedCourse), ...updatedRules];
+    setFeeRules(mergedRules);
+    await saveFeeRulesToDB(mergedRules);
     await addAuditLogToDB({
       action: 'Fee Structure Rules Updated',
-      details: 'Modified prescribed program fee components & category scholarship rules',
+      details: `Modified prescribed ${getScopeLabel(selectedCourse)} fee components & category scholarship rules`,
       staffName,
       type: 'SETTINGS',
+      course: selectedCourse === 'ALL' ? undefined : selectedCourse,
     });
     refreshAuditLogs();
-    showToast('Updated program fee rules across institution');
+    showToast(`Updated ${getScopeLabel(selectedCourse)} fee rules`);
   };
 
-  // Apply fee rules to all students
+  // Apply fee rules to the students of the active program only
   const handleApplyFeeRulesToAllStudents = async (rules: CourseFeeRule[]) => {
-    const updatedStudents = students.map((student) => {
+    const inScopeStudents = filterStudentsByCourse(students, selectedCourse);
+    const outOfScopeStudents = students.filter((s) => !inScopeStudents.includes(s));
+
+    const updatedScopedStudents = inScopeStudents.map((student) => {
       const rule = rules.find((r) => r.course === student.course && r.session === student.session);
       if (!rule) return student;
 
@@ -484,17 +522,20 @@ export function App() {
       };
     });
 
+    const updatedStudents = [...updatedScopedStudents, ...outOfScopeStudents];
+
     setStudents(updatedStudents);
     saveStoredStudents(updatedStudents);
     await syncAllStudentsToDB(updatedStudents);
     await addAuditLogToDB({
-      action: 'Fee Structure Applied to All Students',
-      details: `Recalculated fees for ${updatedStudents.length} students based on updated fee rules`,
+      action: 'Fee Structure Applied to Students',
+      details: `Recalculated fees for ${updatedScopedStudents.length} students of ${getScopeLabel(selectedCourse)} based on updated fee rules`,
       staffName,
       type: 'SETTINGS',
+      course: selectedCourse === 'ALL' ? undefined : selectedCourse,
     });
     refreshAuditLogs();
-    showToast(`Applied new fee structure to ${updatedStudents.length} students`);
+    showToast(`Applied new fee structure to ${updatedScopedStudents.length} ${getScopeLabel(selectedCourse)} students`);
   };
 
   // Handle bulk import from PDF/Excel
@@ -532,11 +573,9 @@ export function App() {
     setStudents(updatedStudents);
     saveStoredStudents(updatedStudents);
 
-    // Adjust view filters so user immediately sees the imported records
+    // Adjust the session filter so the user immediately sees the imported records.
+    // The course filter is never touched: imports are locked to the active program portal.
     if (newStudents.length > 0) {
-      if (newStudents[0].course && selectedCourse !== 'ALL' && selectedCourse !== newStudents[0].course) {
-        setSelectedCourse(newStudents[0].course);
-      }
       if (newStudents[0].session && selectedSession !== 'ALL' && selectedSession !== newStudents[0].session) {
         setSelectedSession(newStudents[0].session);
       }
@@ -548,9 +587,10 @@ export function App() {
 
     await addAuditLogToDB({
       action: 'Bulk Student Import',
-      details: `Imported ${importedStudents.length} students from file (${newStudents.length} new, ${duplicates.length} duplicates skipped)`,
+      details: `Imported ${importedStudents.length} students into ${getScopeLabel(selectedCourse)} from file (${newStudents.length} new, ${duplicates.length} duplicates skipped)`,
       staffName,
       type: 'STUDENT_ADD',
+      course: selectedCourse === 'ALL' ? undefined : selectedCourse,
     });
     refreshAuditLogs();
     setShowImportModal(false);
@@ -561,6 +601,9 @@ export function App() {
   const isReadOnlyMode = selectedCourse === 'ALL';
   const isClerkUser = userRole === 'clerk';
   const blockEditing = isReadOnlyMode || isClerkUser;
+  const scopeLabel = getScopeLabel(selectedCourse);
+  // Modals must pin the program to the active portal; the overview has no single program.
+  const lockedCourse: CourseType | undefined = isReadOnlyMode ? undefined : selectedCourse;
 
   // Render Login Page if not logged in
   if (!isLoggedIn) {
@@ -584,7 +627,7 @@ export function App() {
       {/* Top Header Navbar */}
       <NavbarHeader
         selectedCourse={selectedCourse}
-        onCourseChange={handleCourseChange}
+        onSwitchProgram={handleSwitchProgram}
         selectedSession={selectedSession}
         onSessionChange={handleSessionChange}
         staffName={staffName}
@@ -652,21 +695,18 @@ export function App() {
                 </span>
                 <span className="text-stone-500">•</span>
                 <span className={`text-xs font-semibold ${blockEditing ? 'text-stone-500' : 'text-stone-700'}`}>
-                  {blockEditing ? (isClerkUser ? 'Viewing All Data (Editing Locked)' : 'Viewing Live Data (Editing Locked)') : `${selectedCourse} Program Selected`}
+                  {blockEditing ? 'Viewing Scoped Data (Editing Locked)' : `${scopeLabel} Selected`}
                 </span>
               </div>
               <h1 className="text-2xl md:text-3xl font-extrabold text-stone-900 tracking-tight">
-                {blockEditing
-                  ? (isClerkUser ? `${selectedCourse === 'ALL' ? 'All Programs' : selectedCourse} — View-Only Mode`
-                  : 'All Programs Overview Portal')
-                  : `${selectedCourse} Program Fee Management`}
+                {blockEditing ? `${scopeLabel} — View-Only Mode` : `${scopeLabel} Fee Management`}
               </h1>
               <p className="text-xs text-stone-500 mt-1 max-w-xl">
                 {blockEditing
                   ? (isClerkUser
-                    ? 'You are logged in with clerk privileges. All data is visible but editing, payments, and record modifications are restricted.'
-                    : 'Viewing live statistical fee records & analytics for JBT & B.Ed programs in Read-Only mode. Access specific program portals to manage student records.')
-                  : 'Track student fee collections, issue instant digital receipts, manage JBT & B.Ed program dues, and broadcast fee reminders.'}
+                    ? `You are logged in with clerk privileges. ${selectedCourse === 'ALL' ? 'All program data is visible' : `Only ${scopeLabel} data is visible`} but editing, payments, and record modifications are restricted.`
+                    : 'Viewing combined live statistical fee records & analytics for JBT & B.Ed programs in Read-Only mode. Access specific program portals to manage student records.')
+                  : `Track student fee collections, issue instant digital receipts, manage ${selectedCourse} program dues, and broadcast fee reminders. Only ${scopeLabel} records are visible in this portal.`}
               </p>
             </div>
 
@@ -694,7 +734,7 @@ export function App() {
                     whileHover={{ scale: 1.02, y: -1 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={() => {
-                      const pending = dashboardStudents.find((s) => s.remainingFees > 0) || students[0];
+                      const pending = dashboardStudents.find((s) => s.remainingFees > 0) || dashboardStudents[0];
                       setPaymentStudent(pending);
                     }}
                     className="px-4 py-2.5 rounded-xl bg-rose-800 hover:bg-rose-700 text-stone-50 text-xs font-bold shadow-lg shadow-rose-800/10 flex items-center gap-1.5 cursor-pointer transition-all duration-200"
@@ -732,7 +772,7 @@ export function App() {
 
           {/* TAB 1: MAIN DASHBOARD */}
           {currentTab === 'dashboard' && (
-            <DashboardSummaryCards students={dashboardStudents} />
+            <DashboardSummaryCards students={dashboardStudents} courseScope={selectedCourse} />
           )}
 
           {/* TAB 2: DIRECTORY ONLY */}
@@ -744,8 +784,7 @@ export function App() {
               onRecordPayment={(s) => setPaymentStudent(s)}
               onSendReminder={(s) => setReminderStudent(s)}
               onGenerateReceipt={(s) => setReceiptStudent(s)}
-              selectedCourseFilter={selectedCourse}
-              onCourseFilterChange={(c) => setSelectedCourse(c)}
+              courseScope={selectedCourse}
               selectedStatusFilter={selectedStatus}
               onStatusFilterChange={(st) => setSelectedStatus(st)}
               searchTerm={searchTerm}
@@ -757,8 +796,9 @@ export function App() {
           {/* TAB 3: DAILY FINANCIAL COLLECTION & AUDIT REPORT */}
           {currentTab === 'daily_report' && (
             <DailyCollectionReport
-              students={students}
+              students={dashboardStudents}
               staffName={staffName}
+              courseScope={selectedCourse}
               onViewReceipt={(st, pm) => setPrintableReceiptData({ student: st, payment: pm })}
             />
           )}
@@ -766,15 +806,15 @@ export function App() {
           {/* TAB 4: REVENUE ANALYTICS */}
           {currentTab === 'analytics' && (
             <div className="space-y-6">
-              <AnalyticsCharts students={dashboardStudents} />
-              <DashboardSummaryCards students={dashboardStudents} />
+              <AnalyticsCharts students={dashboardStudents} courseScope={selectedCourse} />
+              <DashboardSummaryCards students={dashboardStudents} courseScope={selectedCourse} />
             </div>
           )}
 
           {/* TAB 5: RECEIPT GENERATOR & FEE COLLECTION CENTER */}
           {currentTab === 'receipts' && (
             <ReceiptCenterPanel
-              students={students}
+              students={dashboardStudents}
               receiptSearch={receiptSearch}
               setReceiptSearch={setReceiptSearch}
               receiptFilter={receiptFilter}
@@ -783,12 +823,20 @@ export function App() {
               onGenerateReceipt={(s) => setReceiptStudent(s)}
               onViewReceipt={(s, p) => setPrintableReceiptData({ student: s, payment: p })}
               isReadOnly={blockEditing}
+              courseScope={selectedCourse}
             />
           )}
 
           {/* TAB 6: FEE STRUCTURES */}
           {currentTab === 'structures' && (
-            <FeeStructureManager rules={feeRules} sessions={availableSessions} onSaveRules={handleSaveFeeRules} onApplyToAllStudents={handleApplyFeeRulesToAllStudents} isReadOnly={blockEditing} />
+            <FeeStructureManager
+              rules={scopedFeeRules}
+              sessions={availableSessions}
+              courseScope={selectedCourse}
+              onSaveRules={handleSaveFeeRules}
+              onApplyToAllStudents={handleApplyFeeRulesToAllStudents}
+              isReadOnly={blockEditing}
+            />
           )}
 
           {/* TAB 7: BACKUP & RESTORE */}
@@ -804,6 +852,7 @@ export function App() {
                 showToast(`Backup restored: ${restoredStudents.length} students loaded`);
               }}
               isReadOnly={blockEditing}
+              courseScope={selectedCourse}
             />
           )}
         </main>
@@ -827,6 +876,8 @@ export function App() {
           onClose={() => setShowAddStudent(false)}
           onAddStudent={handleAddStudentSuccess}
           availableSessions={availableSessions}
+          lockedCourse={lockedCourse}
+          feeRules={scopedFeeRules}
         />
       )}
 
@@ -860,13 +911,15 @@ export function App() {
         onSave={handleSaveStudent}
         onDelete={handleDeleteStudent}
         availableSessions={availableSessions}
+        lockedCourse={lockedCourse}
       />
       )}
 
       {/* Audit Log Modal */}
       {showAuditModal && (
         <AuditLogModal
-          logs={auditLogs}
+          logs={scopedAuditLogs}
+          courseScope={selectedCourse}
           onClose={() => setShowAuditModal(false)}
           onRefresh={refreshAuditLogs}
         />
@@ -894,6 +947,7 @@ export function App() {
           onClose={() => setShowImportModal(false)}
           onImport={handleImportStudents}
           existingStudentIds={new Set(students.map(s => s.registrationNo))}
+          lockedCourse={lockedCourse}
         />
       )}
 

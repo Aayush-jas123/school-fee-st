@@ -1,27 +1,46 @@
-import React, { useState } from 'react';
-import type { CourseFeeRule, CourseType, SeatType, SeatTypeFees, PeriodName } from '../types/feeSystem';
+import React, { useState, useEffect } from 'react';
+import type { CourseFeeRule, CourseScope, CourseType, SeatType, SeatTypeFees, PeriodName } from '../types/feeSystem';
 import { getSeatTypesForCourse, getPeriodsForCourse, getPeriodYear } from '../types/feeSystem';
 import { Settings2, Save, GraduationCap, BookOpen, CheckCircle2, Award, DollarSign, Users, Armchair } from 'lucide-react';
 import { formatCurrencyINR } from '../utils/exportUtils';
+import { DEFAULT_FEE_RULES } from '../utils/storage';
 
 interface FeeStructureManagerProps {
   rules: CourseFeeRule[];
   sessions: string[];
+  /** Program portal scope. A concrete course locks the configurator to that program. */
+  courseScope: CourseScope;
   onSaveRules: (updatedRules: CourseFeeRule[]) => void;
   onApplyToAllStudents?: (rules: CourseFeeRule[]) => void;
   isReadOnly?: boolean;
 }
 
-export const FeeStructureManager: React.FC<FeeStructureManagerProps> = ({ rules, sessions, onSaveRules, onApplyToAllStudents, isReadOnly = false }) => {
+export const FeeStructureManager: React.FC<FeeStructureManagerProps> = ({ rules, sessions, courseScope, onSaveRules, onApplyToAllStudents, isReadOnly = false }) => {
   const [localRules, setLocalRules] = useState<CourseFeeRule[]>(rules);
-  const [activeCourse, setActiveCourse] = useState<CourseType>('JBT');
+  // Only used in the combined overview; a course portal forces its own program.
+  const [overviewCourse, setOverviewCourse] = useState<CourseType>('JBT');
   const [activeSession, setActiveSession] = useState<string>(sessions[0] || '2026-2027');
   const [savedSuccess, setSavedSuccess] = useState<boolean>(false);
   const [appliedSuccess, setAppliedSuccess] = useState<boolean>(false);
 
-  const currentRule = localRules.find((r) => r.course === activeCourse && r.session === activeSession)
-    || localRules.find((r) => r.course === activeCourse)
-    || localRules[0];
+  const isProgramLocked = courseScope !== 'ALL';
+  const activeCourse: CourseType = isProgramLocked ? courseScope : overviewCourse;
+
+  // Cloud/local data arrives after mount, and the portal scope can change, so keep the
+  // working copy aligned with the scoped rules coming from the app shell.
+  useEffect(() => {
+    setLocalRules(rules);
+  }, [rules]);
+
+  useEffect(() => {
+    if (sessions.length > 0 && !sessions.includes(activeSession)) {
+      setActiveSession(sessions[0]);
+    }
+  }, [sessions, activeSession]);
+
+  // Strict (course, session) match: falling back to another session's rule would silently
+  // drop edits, because every handler below only writes to the exact course/session pair.
+  const currentRule = localRules.find((r) => r.course === activeCourse && r.session === activeSession) ?? null;
 
   // Ensure currentRule always has seatTypeFees populated
   const seatTypesForCourse = getSeatTypesForCourse(activeCourse);
@@ -78,10 +97,13 @@ export const FeeStructureManager: React.FC<FeeStructureManagerProps> = ({ rules,
     if (isReadOnly) return;
     const existingRule = localRules.find((r) => r.course === activeCourse && r.session === activeSession);
     if (existingRule) return; // already exists
-    // Clone from same course's first rule as base, or use defaults
-    const baseRule = localRules.find((r) => r.course === activeCourse) || localRules[0];
+    // Clone from the same course's most recent rule as base, or fall back to shipped defaults.
+    const baseRule = localRules.find((r) => r.course === activeCourse)
+      || DEFAULT_FEE_RULES.find((r) => r.course === activeCourse);
+    if (!baseRule) return;
     const newRule: CourseFeeRule = {
       ...baseRule,
+      course: activeCourse,
       session: activeSession,
     };
     setLocalRules((prev) => [...prev, newRule]);
@@ -95,11 +117,128 @@ export const FeeStructureManager: React.FC<FeeStructureManagerProps> = ({ rules,
   };
 
   const handleApplyToAll = () => {
-    if (isReadOnly || !onApplyToAllStudents) return;
+    if (isReadOnly || !onApplyToAllStudents || !currentRule) return;
     onApplyToAllStudents(localRules);
     setAppliedSuccess(true);
     setTimeout(() => setAppliedSuccess(false), 3000);
   };
+
+  // Session pills are shared by the configurator and the "no rule yet" screen.
+  const sessionPills = (
+    <div className="flex items-center gap-3 flex-wrap">
+      <span className="text-xs font-bold text-stone-500 uppercase">Session:</span>
+      {sessions.map((sess) => {
+        const hasRule = localRules.some((r) => r.course === activeCourse && r.session === sess);
+        return (
+          <button
+            key={sess}
+            onClick={() => setActiveSession(sess)}
+            className={`px-4 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+              activeSession === sess
+                ? 'bg-rose-800 text-stone-50 border-stone-900 shadow-md'
+                : 'bg-stone-50/60 border-stone-200 text-stone-500 hover:border-stone-300'
+            }`}
+          >
+            {sess}
+            {!hasRule && activeSession === sess && (
+              <span className="ml-1.5 text-[10px] opacity-70">(no rule yet)</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  // Program Selector — locked to the portal program, switchable only in the combined overview.
+  // Shared by the configurator and the "no rule yet" screen so the overview never gets stuck
+  // on a single program view.
+  const programSelector = isProgramLocked ? (
+    <div className="flex items-center gap-3 p-4 rounded-2xl border border-stone-200 bg-stone-50/60 max-w-lg">
+      <div className="w-11 h-11 rounded-2xl bg-rose-800 text-stone-50 flex items-center justify-center shrink-0">
+        {activeCourse === 'JBT' ? <GraduationCap className="w-6 h-6" /> : <BookOpen className="w-6 h-6" />}
+      </div>
+      <div>
+        <h4 className="font-bold text-sm text-stone-900">{activeCourse} Program</h4>
+        <p className="text-[11px] text-stone-500">
+          {activeCourse === 'JBT' ? '2 Years Diploma' : '2 Years Degree'} • this portal edits {activeCourse} rules only
+        </p>
+      </div>
+    </div>
+  ) : (
+    <div className="grid grid-cols-2 gap-4 max-w-lg">
+      <button
+        onClick={() => setOverviewCourse('JBT')}
+        className={`p-4 rounded-2xl border text-left flex items-center gap-3 transition-all cursor-pointer ${
+          activeCourse === 'JBT'
+            ? 'bg-rose-800 border-rose-800 text-stone-50 shadow-lg ring-1 ring-rose-800'
+            : 'bg-stone-50/60 border-stone-200 text-stone-500 hover:border-stone-300'
+        }`}
+      >
+        <GraduationCap className="w-6 h-6 text-stone-700" />
+        <div>
+          <h4 className="font-bold text-sm text-stone-900">JBT Program</h4>
+          <p className="text-[11px] text-stone-500">2 Years Diploma</p>
+        </div>
+      </button>
+
+      <button
+        onClick={() => setOverviewCourse('B.Ed')}
+        className={`p-4 rounded-2xl border text-left flex items-center gap-3 transition-all cursor-pointer ${
+          activeCourse === 'B.Ed'
+            ? 'bg-rose-800 border-rose-800 text-stone-50 shadow-lg ring-1 ring-rose-800'
+            : 'bg-stone-50/60 border-stone-200 text-stone-500 hover:border-stone-300'
+        }`}
+      >
+        <BookOpen className="w-6 h-6 text-stone-700" />
+        <div>
+          <h4 className="font-bold text-sm text-stone-900">B.Ed Program</h4>
+          <p className="text-[11px] text-stone-500">2 Years Degree</p>
+        </div>
+      </button>
+    </div>
+  );
+
+  // No rule for this program/session pair: prompt creation instead of editing nothing.
+  if (!currentRule) {
+    return (
+      <div className="bg-white border border-stone-200 rounded-3xl p-6 shadow-lg space-y-6">
+        <div className="flex items-center gap-3 border-b border-stone-200 pb-4">
+          <div className="w-11 h-11 rounded-2xl bg-stone-100 text-stone-700 flex items-center justify-center font-bold">
+            <Settings2 className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-stone-900 tracking-tight">
+              {isProgramLocked ? `${activeCourse} Fee Structure Configurator` : 'Institutional Fee Structure Configurator'}
+            </h2>
+            <p className="text-xs text-stone-500">{activeCourse} • Session {activeSession}</p>
+          </div>
+        </div>
+
+        {programSelector}
+
+        {sessionPills}
+
+        <div className="bg-stone-50/60 border border-stone-200 rounded-2xl p-8 text-center space-y-3">
+          <h3 className="text-sm font-bold text-stone-900">
+            No fee rule yet for {activeCourse} — Session {activeSession}
+          </h3>
+          <p className="text-xs text-stone-500 max-w-md mx-auto">
+            {isReadOnly
+              ? `This academic session has no ${activeCourse} rule yet. Pick another session above or switch the program tab — rules are created from a program portal.`
+              : `Create a rule to set the base fee, ${activeCourse === 'JBT' ? 'session' : 'semester'} split, seat-type premiums and category scholarship concessions for this academic session.`}
+          </p>
+          {!isReadOnly && (
+            <button
+              onClick={handleAddSessionRule}
+              className="px-4 py-2.5 rounded-xl bg-rose-800 hover:bg-rose-700 text-stone-50 text-xs font-bold cursor-pointer transition-colors"
+            >
+              + Create Rule for this Session
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-white border border-stone-200 rounded-3xl p-6 shadow-lg space-y-6">
@@ -110,8 +249,14 @@ export const FeeStructureManager: React.FC<FeeStructureManagerProps> = ({ rules,
             <Settings2 className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-stone-900 tracking-tight">Institutional Fee Structure Configurator</h2>
-            <p className="text-xs text-stone-500">Configure prescribed fee rules, late penalties & scholarship discounts for JBT and B.Ed</p>
+            <h2 className="text-xl font-bold text-stone-900 tracking-tight">
+              {isProgramLocked ? `${activeCourse} Fee Structure Configurator` : 'Institutional Fee Structure Configurator'}
+            </h2>
+            <p className="text-xs text-stone-500">
+              {isProgramLocked
+                ? `Prescribed ${activeCourse} fee rules, late penalties & scholarship discounts for this program portal only`
+                : 'Configure prescribed fee rules, late penalties & scholarship discounts for JBT and B.Ed'}
+            </p>
           </div>
         </div>
 
@@ -125,7 +270,7 @@ export const FeeStructureManager: React.FC<FeeStructureManagerProps> = ({ rules,
               onClick={handleApplyToAll}
               className="px-5 py-2.5 rounded-xl bg-rose-800 hover:bg-rose-700 text-stone-50 font-bold text-xs flex items-center gap-2 shadow-lg shadow-rose-800/15 cursor-pointer"
             >
-              <Users className="w-4 h-4" /> Apply to Students ({activeSession})
+              <Users className="w-4 h-4" /> Apply to {activeCourse} Students ({activeSession})
             </button>
             <button
               onClick={handleSave}
@@ -140,81 +285,22 @@ export const FeeStructureManager: React.FC<FeeStructureManagerProps> = ({ rules,
       {appliedSuccess && (
         <div className="bg-stone-50 border border-stone-200 text-stone-700 p-3 rounded-2xl text-xs flex items-center gap-2 animate-fadeIn">
           <CheckCircle2 className="w-4 h-4 text-stone-700" />
-          <span>Fee structure applied to all students successfully! All balances have been recalculated.</span>
+          <span>Fee structure applied to the {activeCourse} students of this session successfully! Their balances have been recalculated.</span>
         </div>
       )}
 
       {savedSuccess && (
         <div className="bg-stone-50 border border-stone-200 text-stone-700 p-3 rounded-2xl text-xs flex items-center gap-2 animate-fadeIn">
           <CheckCircle2 className="w-4 h-4 text-stone-700" />
-          <span>Fee structure rules updated successfully across the institution!</span>
+          <span>{activeCourse} fee structure rules updated successfully!</span>
         </div>
       )}
 
-      {/* Program Selector Tabs */}
-      <div className="grid grid-cols-2 gap-4 max-w-lg">
-        <button
-          onClick={() => setActiveCourse('JBT')}
-          className={`p-4 rounded-2xl border text-left flex items-center gap-3 transition-all cursor-pointer ${
-            activeCourse === 'JBT'
-              ? 'bg-rose-800 border-rose-800 text-stone-50 shadow-lg ring-1 ring-rose-800'
-              : 'bg-stone-50/60 border-stone-200 text-stone-500 hover:border-stone-300'
-          }`}
-        >
-          <GraduationCap className="w-6 h-6 text-stone-700" />
-          <div>
-            <h4 className="font-bold text-sm text-stone-900">JBT Program</h4>
-            <p className="text-[11px] text-stone-500">2 Years Diploma</p>
-          </div>
-        </button>
-
-        <button
-          onClick={() => setActiveCourse('B.Ed')}
-          className={`p-4 rounded-2xl border text-left flex items-center gap-3 transition-all cursor-pointer ${
-            activeCourse === 'B.Ed'
-              ? 'bg-rose-800 border-rose-800 text-stone-50 shadow-lg ring-1 ring-rose-800'
-              : 'bg-stone-50/60 border-stone-200 text-stone-500 hover:border-stone-300'
-          }`}
-        >
-          <BookOpen className="w-6 h-6 text-stone-700" />
-          <div>
-            <h4 className="font-bold text-sm text-stone-900">B.Ed Program</h4>
-            <p className="text-[11px] text-stone-500">2 Years Degree</p>
-          </div>
-        </button>
-      </div>
+      {/* Program Selector — locked to the portal program, switchable only in the combined overview */}
+      {programSelector}
 
       {/* Session Selector */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <span className="text-xs font-bold text-stone-500 uppercase">Session:</span>
-        {sessions.map((sess) => {
-          const hasRule = localRules.some((r) => r.course === activeCourse && r.session === sess);
-          return (
-            <button
-              key={sess}
-              onClick={() => setActiveSession(sess)}
-              className={`px-4 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                activeSession === sess
-                  ? 'bg-rose-800 text-stone-50 border-stone-900 shadow-md'
-                  : 'bg-stone-50/60 border-stone-200 text-stone-500 hover:border-stone-300'
-              }`}
-            >
-              {sess}
-              {!hasRule && activeSession === sess && (
-                <span className="ml-1.5 text-[10px] opacity-70">(no rule yet)</span>
-              )}
-            </button>
-          );
-        })}
-        {activeSession && !localRules.some((r) => r.course === activeCourse && r.session === activeSession) && (
-          <button
-            onClick={handleAddSessionRule}
-            className="px-3 py-2 rounded-xl bg-rose-800 hover:bg-rose-700 text-stone-50 text-xs font-bold cursor-pointer transition-colors"
-          >
-            + Create Rule for this Session
-          </button>
-        )}
-      </div>
+      {sessionPills}
 
       {/* Total Fee Editor */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs">

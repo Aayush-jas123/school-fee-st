@@ -772,7 +772,11 @@ export function App() {
 
           {/* TAB 1: MAIN DASHBOARD */}
           {currentTab === 'dashboard' && (
-            <DashboardSummaryCards students={dashboardStudents} courseScope={selectedCourse} />
+            <DashboardSummaryCards
+              students={dashboardStudents}
+              courseScope={selectedCourse}
+              showProgressBanner={false}
+            />
           )}
 
           {/* TAB 2: DIRECTORY ONLY */}

@@ -8,9 +8,15 @@ interface DashboardSummaryCardsProps {
   students: Student[];
   /** Active portal scope: captions the totals so it is clear which program they cover. */
   courseScope?: CourseScope;
+  /** The progress banner is analytics-only; the dashboard shows just the metric cards. */
+  showProgressBanner?: boolean;
 }
 
-export const DashboardSummaryCards: React.FC<DashboardSummaryCardsProps> = ({ students, courseScope = 'ALL' }) => {
+export const DashboardSummaryCards: React.FC<DashboardSummaryCardsProps> = ({
+  students,
+  courseScope = 'ALL',
+  showProgressBanner = true,
+}) => {
   const scopeLabel = getScopeLabel(courseScope);
   const isScoped = courseScope !== 'ALL';
   const totalStudents = students.length;
@@ -105,42 +111,44 @@ export const DashboardSummaryCards: React.FC<DashboardSummaryCardsProps> = ({ st
   return (
     <div className="space-y-4">
       {/* Top Banner stats summary */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-        className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white border border-stone-200 rounded-2xl p-4 md:px-6 shadow-lg backdrop-blur-sm"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-rose-800/10 text-rose-800 flex items-center justify-center font-bold border border-rose-800/20">
-            <TrendingUp className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-stone-900">Overall Fee Collection Progress</h3>
-              <span className="px-2 py-0.5 rounded-md bg-rose-800/10 border border-rose-800/20 text-[10px] font-bold uppercase tracking-wider text-rose-800">
-                {scopeLabel}
-              </span>
+      {showProgressBanner && (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+          className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white border border-stone-200 rounded-2xl p-4 md:px-6 shadow-lg backdrop-blur-sm"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-rose-800/10 text-rose-800 flex items-center justify-center font-bold border border-rose-800/20">
+              <TrendingUp className="w-5 h-5" />
             </div>
-            <p className="text-xs text-stone-500">Real-time breakdown of {scopeLabel} records for the current active filters</p>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold text-stone-900">Overall Fee Collection Progress</h3>
+                <span className="px-2 py-0.5 rounded-md bg-rose-800/10 border border-rose-800/20 text-[10px] font-bold uppercase tracking-wider text-rose-800">
+                  {scopeLabel}
+                </span>
+              </div>
+              <p className="text-xs text-stone-500">Real-time breakdown of {scopeLabel} records for the current active filters</p>
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-4 text-xs">
-          <div className="text-right">
-            <span className="text-stone-500 block text-[11px]">Collection Target</span>
-            <span className="text-stone-700 font-extrabold text-sm">{collectionPercentage}% Achieved</span>
+          <div className="flex items-center gap-4 text-xs">
+            <div className="text-right">
+              <span className="text-stone-500 block text-[11px]">Collection Target</span>
+              <span className="text-stone-700 font-extrabold text-sm">{collectionPercentage}% Achieved</span>
+            </div>
+            <div className="w-32 bg-stone-100 h-2.5 rounded-full overflow-hidden border border-stone-200">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${collectionPercentage}%` }}
+                transition={{ duration: 1.2, ease: [0.4, 0, 0.2, 1] }}
+                className="bg-rose-800 h-full rounded-full"
+              />
+            </div>
           </div>
-          <div className="w-32 bg-stone-100 h-2.5 rounded-full overflow-hidden border border-stone-200">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${collectionPercentage}%` }}
-              transition={{ duration: 1.2, ease: [0.4, 0, 0.2, 1] }}
-              className="bg-rose-800 h-full rounded-full"
-            />
-          </div>
-        </div>
-      </motion.div>
+        </motion.div>
+      )}
 
       {/* Grid of 7 Summary Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

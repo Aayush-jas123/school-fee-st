@@ -815,7 +815,7 @@ export function App() {
             </div>
           )}
 
-          {/* TAB 5: RECEIPT GENERATOR & FEE COLLECTION CENTER */}
+          {/* TAB 5: RECEIPT CENTER — not linked from the sidebar; receipts are issued from Student Directory rows */}
           {currentTab === 'receipts' && (
             <ReceiptCenterPanel
               students={dashboardStudents}

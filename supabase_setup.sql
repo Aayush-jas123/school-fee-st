@@ -79,10 +79,23 @@ CREATE TABLE public.fee_rules (
     PRIMARY KEY (course, session)
 );
 
+-- 4. Create 'student_logins' Table (self-service student portal credentials)
+-- The initial password is students.phone, so only a changed password needs
+-- storing here, alongside sign-in activity for the staff access register.
+CREATE TABLE IF NOT EXISTS public.student_logins (
+    registration_no TEXT PRIMARY KEY,
+    custom_password TEXT,
+    password_changed_at TIMESTAMP WITH TIME ZONE,
+    last_login_at TIMESTAMP WITH TIME ZONE,
+    login_count INTEGER NOT NULL DEFAULT 0,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now())
+);
+
 -- Enable Row Level Security (RLS) & Public Access Policies for Web Application
 ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.fee_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.student_logins ENABLE ROW LEVEL SECURITY;
 
 -- Create Policies allowing anonymous/public read, insert, update access for web portal operations
 CREATE POLICY "Allow public select on students" ON public.students FOR SELECT USING (true);
@@ -95,6 +108,9 @@ CREATE POLICY "Allow public insert on audit_logs" ON public.audit_logs FOR INSER
 
 CREATE POLICY "Allow public select on fee_rules" ON public.fee_rules FOR SELECT USING (true);
 CREATE POLICY "Allow public upsert on fee_rules" ON public.fee_rules FOR ALL USING (true);
+
+CREATE POLICY "Allow public select on student_logins" ON public.student_logins FOR SELECT USING (true);
+CREATE POLICY "Allow public upsert on student_logins" ON public.student_logins FOR ALL USING (true);
 
 -- Insert Default Prescribed Fee Rules for JBT & B.Ed
 INSERT INTO public.fee_rules (course, session, tuition_fee, admission_fee, exam_fee, library_fee, development_fee, lab_fee, late_fee_per_day, scholarship_discounts)

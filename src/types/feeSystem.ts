@@ -147,6 +147,17 @@ export interface Student {
   updatedAt?: string;
 }
 
+// Per-student self-service portal credentials.
+// Keyed by uppercase registration number. When customPassword is absent the
+// student signs in with the mobile number already stored on their record.
+export interface StudentLoginState {
+  registrationNo: string;
+  customPassword?: string;
+  passwordChangedAt?: string;
+  lastLoginAt?: string;
+  loginCount: number;
+}
+
 export interface CourseStat {
   code: CourseType;
   title: string;

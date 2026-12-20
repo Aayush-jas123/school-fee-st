@@ -114,26 +114,26 @@ export const DailyCollectionReport: React.FC<DailyCollectionReportProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Title Banner & Filter Controls */}
-      <div className="bg-white border border-stone-200 rounded-3xl p-6 shadow-lg space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-stone-100 text-stone-700 border border-stone-200 flex items-center justify-center font-bold shadow-inner">
-              <Calendar className="w-6 h-6" />
+      <div className="bg-surface border border-line rounded-[26px] p-6 md:p-7 space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="flex items-center gap-4">
+            <div className="w-10 h-10 rounded-[14px] bg-accent text-accent-fg flex items-center justify-center font-bold shadow-[0_2px_12px_rgba(0,0,0,0.5)]">
+              <Calendar className="w-5 h-5" strokeWidth={2.25} />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-extrabold uppercase tracking-widest text-stone-700 bg-stone-100 px-2 py-0.5 rounded border border-stone-200">
+                <span className="text-[10px] font-extrabold uppercase tracking-widest text-ink-3 bg-surface-2 px-2 py-0.5 rounded-full border border-line">
                   College Accountant Portal
                 </span>
-                <span className="text-[10px] font-extrabold uppercase tracking-widest text-rose-800 bg-rose-800/10 px-2 py-0.5 rounded border border-rose-800/20">
+                <span className="text-[10px] font-extrabold uppercase tracking-widest text-ink-3 bg-white/[0.06] px-2 py-0.5 rounded-full border border-line">
                   {scopeLabel}
                 </span>
-                <span className="text-xs text-stone-500 font-mono">Date: {selectedDate}</span>
+                <span className="text-xs text-ink-3 font-mono">Date: {selectedDate}</span>
               </div>
-              <h2 className="text-xl md:text-2xl font-extrabold text-stone-900 tracking-tight">
+              <h2 className="text-xl md:text-2xl font-extrabold text-ink tracking-tight">
                 {scopeLabel} — Daily Collection Report
               </h2>
-              <p className="text-xs text-stone-500">
+              <p className="text-xs text-ink-3">
                 Every transaction below belongs to the {scopeLabel} scope of the active portal.
               </p>
             </div>
@@ -142,43 +142,43 @@ export const DailyCollectionReport: React.FC<DailyCollectionReportProps> = ({
           <div className="flex items-center gap-2.5">
             <button
               onClick={handleExportCSV}
-              className="px-3.5 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs flex items-center gap-1.5 border border-stone-200 transition-colors cursor-pointer"
+              className="px-3.5 py-2.5 rounded-2xl bg-surface-2 hover:bg-surface-3 text-ink font-bold text-xs flex items-center gap-1.5 border border-line transition-colors cursor-pointer"
             >
-              <FileSpreadsheet className="w-4 h-4 text-stone-600" /> Export CSV
+              <FileSpreadsheet className="w-4 h-4 text-ink-2" strokeWidth={2.25} /> Export CSV
             </button>
             <button
               onClick={handlePrintDailyReport}
-              className="px-4 py-2.5 rounded-xl bg-rose-800 hover:bg-rose-700 text-stone-50 font-bold text-xs flex items-center gap-2 shadow-lg shadow-rose-800/15 cursor-pointer transition-colors"
+              className="px-4 py-2.5 rounded-2xl bg-accent hover:bg-white text-accent-fg font-bold text-xs flex items-center gap-2 shadow-[0_6px_20px_rgba(0,0,0,0.5)] cursor-pointer transition-colors"
             >
-              <Printer className="w-4 h-4" /> Print Daily Statement
+              <Printer className="w-4 h-4" strokeWidth={2.25} /> Print Daily Statement
             </button>
           </div>
         </div>
 
         {/* Date & Mode Filters Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-stone-200 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-5 border-t border-line text-xs">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1.5 bg-stone-50/60 p-1.5 rounded-xl border border-stone-200 font-medium">
+            <div className="flex items-center gap-1.5 bg-surface-2 p-1.5 rounded-2xl border border-line font-medium">
               <button
                 onClick={() => { setDateFilterMode('today'); setSelectedDate(todayStr); }}
-                className={`px-3 py-1.5 rounded-lg transition-all font-bold ${
-                  dateFilterMode === 'today' ? 'bg-rose-800 text-stone-50 shadow-sm' : 'text-stone-500 hover:text-stone-900'
+                className={`px-3 py-1.5 rounded-xl transition-all font-bold ${
+                  dateFilterMode === 'today' ? 'bg-accent text-accent-fg shadow-[0_4px_14px_rgba(0,0,0,0.45)]' : 'text-ink-3 hover:text-ink'
                 }`}
               >
                 Today ({todayStr})
               </button>
               <button
                 onClick={() => setDateFilterMode('all')}
-                className={`px-3 py-1.5 rounded-lg transition-all font-bold ${
-                  dateFilterMode === 'all' ? 'bg-rose-800 text-stone-50 shadow-sm' : 'text-stone-500 hover:text-stone-900'
+                className={`px-3 py-1.5 rounded-xl transition-all font-bold ${
+                  dateFilterMode === 'all' ? 'bg-accent text-accent-fg shadow-[0_4px_14px_rgba(0,0,0,0.45)]' : 'text-ink-3 hover:text-ink'
                 }`}
               >
                 All Records
               </button>
               <button
                 onClick={() => setDateFilterMode('custom')}
-                className={`px-3 py-1.5 rounded-lg transition-all font-bold ${
-                  dateFilterMode === 'custom' ? 'bg-rose-800 text-stone-50 shadow-sm' : 'text-stone-500 hover:text-stone-900'
+                className={`px-3 py-1.5 rounded-xl transition-all font-bold ${
+                  dateFilterMode === 'custom' ? 'bg-accent text-accent-fg shadow-[0_4px_14px_rgba(0,0,0,0.45)]' : 'text-ink-3 hover:text-ink'
                 }`}
               >
                 Select Specific Date
@@ -190,19 +190,19 @@ export const DailyCollectionReport: React.FC<DailyCollectionReportProps> = ({
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="bg-stone-50/60 border border-stone-200/60 rounded-xl px-3 py-1.5 text-stone-900 font-mono font-bold focus:outline-none"
+                className="bg-surface-2 border border-line rounded-2xl px-3.5 py-2 text-ink font-mono font-bold tabular-nums focus:outline-none focus:border-line-strong focus:ring-2 focus:ring-white/[0.07]"
               />
             )}
 
             {/* Mode Filter */}
-            <div className="flex items-center gap-1 bg-stone-50/60 p-1.5 rounded-xl border border-stone-200 font-medium">
-              <span className="text-stone-500 px-1 font-semibold">Mode:</span>
+            <div className="flex items-center gap-1 bg-surface-2 p-1.5 rounded-2xl border border-line font-medium">
+              <span className="text-ink-3 px-1 font-semibold">Mode:</span>
               {(['ALL', 'Cash', 'UPI', 'NEFT', 'Cheque', 'Demand Draft'] as const).map((m) => (
                 <button
                   key={m}
                   onClick={() => setSelectedModeFilter(m)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
-                    selectedModeFilter === m ? 'bg-rose-800 text-stone-50 shadow-sm' : 'text-stone-500 hover:text-stone-900'
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold transition-all ${
+                    selectedModeFilter === m ? 'bg-accent text-accent-fg shadow-[0_4px_14px_rgba(0,0,0,0.45)]' : 'text-ink-3 hover:text-ink'
                   }`}
                 >
                   {m}
@@ -213,145 +213,141 @@ export const DailyCollectionReport: React.FC<DailyCollectionReportProps> = ({
 
           {/* Search Bar */}
           <div className="relative w-64">
-            <Search className="w-4 h-4 text-stone-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={2.25} />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search Student, Reg No, Receipt No..."
-              className="w-full pl-9 pr-3 py-1.5 bg-stone-50/60 border border-stone-200 rounded-xl text-stone-900 font-medium text-xs focus:outline-none focus:border-rose-800/50"
+              className="w-full pl-10 pr-3.5 py-2.5 bg-surface-2 border border-line rounded-2xl text-ink font-medium text-xs focus:outline-none focus:border-line-strong focus:ring-2 focus:ring-white/[0.07]"
             />
           </div>
         </div>
       </div>
 
       {/* Mode Metric Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-stone-200 rounded-2xl p-5 shadow-lg relative overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5">
+        <div className="bg-surface border border-line rounded-[26px] p-5 md:p-6 shadow-[0_14px_40px_rgba(0,0,0,0.45)] relative overflow-hidden">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs text-stone-500 font-semibold uppercase tracking-wider">Total Collection</span>
-            <div className="w-8 h-8 rounded-xl bg-stone-100 text-stone-700 flex items-center justify-center font-bold">
+            <span className="text-xs text-ink-3 font-semibold uppercase tracking-wider">Total Collection</span>
+            <div className="w-8 h-8 rounded-xl bg-white/[0.06] border border-line text-ink-2 flex items-center justify-center">
               <DollarSign className="w-4 h-4" />
             </div>
           </div>
-          <span className="text-2xl font-extrabold text-stone-900">{formatCurrencyINR(totalCollected)}</span>
-          <p className="text-[11px] text-stone-500 mt-1">{filteredTransactions.length} payment records logged</p>
+          <span className="text-2xl font-extrabold text-ink tabular-nums">{formatCurrencyINR(totalCollected)}</span>
+          <p className="text-[11px] text-ink-3 mt-1">{filteredTransactions.length} payment records logged</p>
         </div>
 
-        <div className="bg-white border border-stone-200 rounded-2xl p-5 shadow-lg relative overflow-hidden">
+        <div className="bg-surface border border-line rounded-[26px] p-5 md:p-6 shadow-[0_14px_40px_rgba(0,0,0,0.45)] relative overflow-hidden">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs text-stone-500 font-semibold uppercase tracking-wider">Cash Collections</span>
-            <div className="w-8 h-8 rounded-xl bg-stone-100 text-stone-700 flex items-center justify-center font-bold">
+            <span className="text-xs text-ink-3 font-semibold uppercase tracking-wider">Cash Collections</span>
+            <div className="w-8 h-8 rounded-xl bg-white/[0.06] border border-line text-ink-2 flex items-center justify-center">
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
-          <span className="text-2xl font-extrabold text-stone-700">{formatCurrencyINR(cashCollected)}</span>
-          <p className="text-[11px] text-stone-500 mt-1">Physical cashier desk cash</p>
+          <span className="text-2xl font-extrabold text-ink-2 tabular-nums">{formatCurrencyINR(cashCollected)}</span>
+          <p className="text-[11px] text-ink-3 mt-1">Physical cashier desk cash</p>
         </div>
 
-        <div className="bg-white border border-stone-200 rounded-2xl p-5 shadow-lg relative overflow-hidden">
+        <div className="bg-surface border border-line rounded-[26px] p-5 md:p-6 shadow-[0_14px_40px_rgba(0,0,0,0.45)] relative overflow-hidden">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs text-stone-500 font-semibold uppercase tracking-wider">UPI / Online QR</span>
-            <div className="w-8 h-8 rounded-xl bg-stone-100 text-stone-700 flex items-center justify-center font-bold">
+            <span className="text-xs text-ink-3 font-semibold uppercase tracking-wider">UPI / Online QR</span>
+            <div className="w-8 h-8 rounded-xl bg-white/[0.06] border border-line text-ink-2 flex items-center justify-center">
               <QrCode className="w-4 h-4" />
             </div>
           </div>
-          <span className="text-2xl font-extrabold text-stone-700">{formatCurrencyINR(upiCollected)}</span>
-          <p className="text-[11px] text-stone-500 mt-1">GPay, PhonePe, Paytm QR</p>
+          <span className="text-2xl font-extrabold text-ink-2 tabular-nums">{formatCurrencyINR(upiCollected)}</span>
+          <p className="text-[11px] text-ink-3 mt-1">GPay, PhonePe, Paytm QR</p>
         </div>
 
-        <div className="bg-white border border-stone-200 rounded-2xl p-5 shadow-lg relative overflow-hidden">
+        <div className="bg-surface border border-line rounded-[26px] p-5 md:p-6 shadow-[0_14px_40px_rgba(0,0,0,0.45)] relative overflow-hidden">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs text-stone-500 font-semibold uppercase tracking-wider">Bank / Cheque / DD</span>
-            <div className="w-8 h-8 rounded-xl bg-stone-100 text-stone-700 flex items-center justify-center font-bold">
+            <span className="text-xs text-ink-3 font-semibold uppercase tracking-wider">Bank / Cheque / DD</span>
+            <div className="w-8 h-8 rounded-xl bg-white/[0.06] border border-line text-ink-2 flex items-center justify-center">
               <Building className="w-4 h-4" />
             </div>
           </div>
-          <span className="text-2xl font-extrabold text-stone-700">{formatCurrencyINR(neftCollected)}</span>
-          <p className="text-[11px] text-stone-500 mt-1">NEFT, Cheques & Demand Drafts</p>
+          <span className="text-2xl font-extrabold text-ink-2 tabular-nums">{formatCurrencyINR(neftCollected)}</span>
+          <p className="text-[11px] text-ink-3 mt-1">NEFT, Cheques & Demand Drafts</p>
         </div>
       </div>
 
       {/* Collective Daily Transaction Table */}
-      <div className="bg-white border border-stone-200 rounded-2xl shadow-lg overflow-hidden">
-        <div className="p-4 md:p-5 border-b border-stone-200 flex items-center justify-between">
-          <h3 className="font-bold text-stone-900 text-base flex items-center gap-2">
-            <FileSpreadsheet className="w-4 h-4 text-stone-700" />
+      <div className="bg-surface border border-line rounded-[22px] shadow-[0_14px_40px_rgba(0,0,0,0.45)] overflow-hidden">
+        <div className="p-5 md:p-6 border-b border-line flex items-center justify-between gap-4">
+          <h3 className="font-bold text-ink text-base flex items-center gap-2">
+            <FileSpreadsheet className="w-4 h-4 text-ink-2" />
             Transaction Register ({filteredTransactions.length} Entries)
           </h3>
-          <span className="text-xs text-stone-500 font-mono">Accountant: {staffName}</span>
+          <span className="text-xs text-ink-3 font-mono">Accountant: {staffName}</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left text-stone-700">
-            <thead className="bg-stone-50/60 text-stone-500 font-bold uppercase tracking-wider border-b border-stone-200">
+          <table className="w-full text-xs text-left text-ink-2">
+            <thead className="bg-surface-2 text-ink-3 text-[10px] font-bold uppercase tracking-[0.08em] border-b border-line">
               <tr>
-                <th className="py-3 px-4">Receipt No & Date</th>
-                <th className="py-3 px-4">Student Name & Reg No</th>
-                <th className="py-3 px-4">Course & Sem</th>
-                <th className="py-3 px-4">Target Window</th>
-                <th className="py-3 px-4 text-center">Payment Mode</th>
-                <th className="py-3 px-4">Transaction Ref</th>
-                <th className="py-3 px-4 text-right">Amount Paid (₹)</th>
-                <th className="py-3 px-4 text-center">Action</th>
+                <th className="py-3.5 px-4">Receipt No & Date</th>
+                <th className="py-3.5 px-4">Student Name & Reg No</th>
+                <th className="py-3.5 px-4">Course & Sem</th>
+                <th className="py-3.5 px-4">Target Window</th>
+                <th className="py-3.5 px-4 text-center">Payment Mode</th>
+                <th className="py-3.5 px-4">Transaction Ref</th>
+                <th className="py-3.5 px-4 text-right">Amount Paid (₹)</th>
+                <th className="py-3.5 px-4 text-center">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-200 font-medium">
+            <tbody className="divide-y divide-line font-medium">
               {filteredTransactions.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-stone-600">
-                    <div className="max-w-xs mx-auto space-y-1">
-                      <Calendar className="w-8 h-8 text-stone-600 mx-auto mb-2" />
-                      <p className="font-bold text-stone-700">No {scopeLabel} payment transactions logged for {selectedDate}</p>
-                      <p className="text-[11px] text-stone-600">Select another date or switch to "All Records" view.</p>
+                  <td colSpan={8} className="py-14 text-center text-ink-2">
+                    <div className="max-w-xs mx-auto space-y-2">
+                      <div className="w-12 h-12 rounded-2xl bg-white/[0.06] border border-line flex items-center justify-center mx-auto mb-3">
+                        <Calendar className="w-5 h-5 text-muted" strokeWidth={2.25} />
+                      </div>
+                      <p className="font-bold text-ink">No {scopeLabel} payment transactions logged for {selectedDate}</p>
+                      <p className="text-[11px] text-muted">Select another date or switch to "All Records" view.</p>
                     </div>
                   </td>
                 </tr>
               ) : (
                 filteredTransactions.map(({ student, payment }) => (
-                  <tr key={`${student.id}-${payment.id}`} className="hover:bg-stone-50 transition-colors">
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <span className="font-mono font-bold text-stone-700 block">{payment.id}</span>
-                      <span className="text-[10px] text-stone-500 font-mono">{payment.date}</span>
+                  <tr key={`${student.id}-${payment.id}`} className="hover:bg-white/[0.03] transition-colors">
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <span className="font-mono font-bold text-ink-2 block">{payment.id}</span>
+                      <span className="text-[10px] text-ink-3 font-mono">{payment.date}</span>
                     </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <span className="font-bold text-stone-900 block">{student.name}</span>
-                      <span className="text-[10px] text-stone-500 font-mono">{student.registrationNo}</span>
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <span className="font-bold text-ink block">{student.name}</span>
+                      <span className="text-[10px] text-ink-3 font-mono">{student.registrationNo}</span>
                     </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-stone-100 text-stone-700 border border-stone-200 mr-1">
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-2 text-ink-2 border border-line mr-1">
                         {student.course}
                       </span>
-                      <span className="text-stone-500 text-[11px]">{student.stream || 'Arts'}</span>
+                      <span className="text-ink-3 text-[11px]">{student.stream || 'Arts'}</span>
                     </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-stone-100 text-stone-700 border border-stone-200">
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-2 text-ink-2 border border-line">
                         {payment.targetSemester || student.currentSemester || (student.course === 'JBT' ? 'Session 1' : 'Sem 1')}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-center whitespace-nowrap">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                        payment.mode === 'Cash'
-                          ? 'bg-stone-100 text-stone-700 border border-stone-200'
-                          : payment.mode === 'UPI'
-                          ? 'bg-stone-100 text-stone-700 border border-stone-200'
-                          : 'bg-stone-100 text-stone-700 border border-stone-200'
-                      }`}>
+                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-2 text-ink-2 border border-line">
                         {payment.mode}
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-stone-700 whitespace-nowrap">
+                    <td className="py-3.5 px-4 font-mono text-[11px] text-ink-2 whitespace-nowrap">
                       {payment.transactionRef}
                     </td>
-                    <td className="py-3 px-4 text-right font-extrabold text-stone-700 text-sm whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-right font-extrabold text-ink text-sm tabular-nums whitespace-nowrap">
                       {formatCurrencyINR(payment.amount)}
                     </td>
-                    <td className="py-3 px-4 text-center whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
                       <button
                         onClick={() => onViewReceipt(student, payment)}
-                        className="px-2.5 py-1 rounded-lg bg-rose-800 hover:bg-rose-700 text-stone-50 font-semibold text-[11px] flex items-center gap-1 mx-auto cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-ink font-semibold text-[11px] flex items-center gap-1.5 mx-auto cursor-pointer transition-colors"
                       >
-                        <Printer className="w-3 h-3" /> Receipt
+                        <Printer className="w-3 h-3" strokeWidth={2.25} /> Receipt
                       </button>
                     </td>
                   </tr>
@@ -359,12 +355,12 @@ export const DailyCollectionReport: React.FC<DailyCollectionReportProps> = ({
               )}
             </tbody>
             {filteredTransactions.length > 0 && (
-              <tfoot className="bg-stone-50/60 text-stone-900 font-extrabold border-t border-stone-200">
+              <tfoot className="bg-surface-2 text-ink font-extrabold border-t border-line">
                 <tr>
-                  <td colSpan={6} className="py-3 px-4 text-right text-xs uppercase tracking-wider text-stone-700">
+                  <td colSpan={6} className="py-3.5 px-4 text-right text-xs uppercase tracking-wider text-ink-2">
                     Total Daily Collection ({selectedDate}):
                   </td>
-                  <td className="py-3 px-4 text-right text-stone-700 text-sm">
+                  <td className="py-3.5 px-4 text-right text-ink text-sm tabular-nums">
                     {formatCurrencyINR(totalCollected)}
                   </td>
                   <td></td>

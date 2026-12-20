@@ -1,5 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import type { Student, AuditLogEntry, CourseFeeRule, FeeBreakdown, PaymentRecord, SeatTypeFees } from '../types/feeSystem';
+import type { Student, AuditLogEntry, CourseFeeRule, FeeBreakdown, PaymentRecord, SeatTypeFees, StudentLoginState } from '../types/feeSystem';
 import { buildPeriodFeeSlots } from '../types/feeSystem';
 import { INITIAL_STUDENTS } from '../data/mockStudents';
 import {
@@ -11,6 +11,12 @@ import {
   getStoredFeeRules,
   saveFeeRules as saveStoredFeeRules,
 } from '../utils/storage';
+import {
+  getStudentLogins,
+  saveStudentLogins,
+  loginKeyFor,
+  type StudentLoginMap,
+} from '../utils/studentAuth';
 
 // Helper to sanitize dates for Postgres DATE columns (must be YYYY-MM-DD or null)
 const sanitizeDate = (dateStr?: string | null): string | null => {
@@ -537,4 +543,135 @@ export async function saveFeeRulesToDB(rules: CourseFeeRule[]): Promise<void> {
       console.error('Failed to sync fee rules to Supabase:', err);
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Student Portal Credentials
+// The students table already carries the initial password (the mobile number),
+// so this table only has to remember accounts that changed it, plus sign-in
+// activity. An absent table degrades to local-only, exactly like audit_logs.
+// ---------------------------------------------------------------------------
+
+const mapRowToStudentLogin = (row: any): StudentLoginState => ({
+  registrationNo: loginKeyFor(row.registration_no),
+  customPassword: row.custom_password || undefined,
+  passwordChangedAt: row.password_changed_at || undefined,
+  lastLoginAt: row.last_login_at || undefined,
+  loginCount: Number(row.login_count || 0),
+});
+
+const latestIso = (a?: string | null, b?: string | null): string | undefined => {
+  if (!a) return b || undefined;
+  if (!b) return a;
+  return new Date(a).getTime() >= new Date(b).getTime() ? a : b;
+};
+
+export async function fetchStudentLoginsFromDB(): Promise<StudentLoginMap> {
+  const localLogins = getStudentLogins();
+
+  if (isSupabaseConfigured() && supabase && isSupabaseReachable !== false) {
+    try {
+      const { data, error } = await supabase.from('student_logins').select('*');
+      if (error) {
+        console.warn('[Supabase] Failed to fetch student logins:', error.message);
+        return localLogins;
+      }
+      if (!Array.isArray(data)) return localLogins;
+
+      const merged: StudentLoginMap = { ...localLogins };
+      for (const row of data) {
+        const remote = mapRowToStudentLogin(row);
+        if (!remote.registrationNo) continue;
+        const local = merged[remote.registrationNo];
+
+        // Whoever changed the password most recently wins, so a password set on
+        // a device that was offline at the time is never reverted by stale cloud rows.
+        const localChanged = local?.passwordChangedAt ? new Date(local.passwordChangedAt).getTime() : 0;
+        const remoteChanged = remote.passwordChangedAt ? new Date(remote.passwordChangedAt).getTime() : 0;
+        const preferred = local && localChanged > remoteChanged ? local : remote;
+
+        merged[remote.registrationNo] = {
+          ...preferred,
+          lastLoginAt: latestIso(local?.lastLoginAt, remote.lastLoginAt),
+          loginCount: Math.max(Number(local?.loginCount || 0), Number(remote.loginCount || 0)),
+        };
+      }
+
+      saveStudentLogins(merged);
+      return merged;
+    } catch (err) {
+      console.warn('[Supabase] Student logins fetch failed, using local storage:', err);
+    }
+  }
+  return localLogins;
+}
+
+export async function saveStudentLoginToDB(state: StudentLoginState): Promise<boolean> {
+  const key = loginKeyFor(state.registrationNo);
+  if (!key) return false;
+
+  // Always mirror locally first so the portal keeps working offline
+  const localLogins = getStudentLogins();
+  saveStudentLogins({ ...localLogins, [key]: { ...state, registrationNo: key } });
+
+  if (isSupabaseConfigured() && supabase && isSupabaseReachable !== false) {
+    try {
+      const { error } = await supabase.from('student_logins').upsert(
+        {
+          registration_no: key,
+          custom_password: state.customPassword ?? null,
+          password_changed_at: state.passwordChangedAt ?? null,
+          last_login_at: state.lastLoginAt ?? null,
+          login_count: Number(state.loginCount) || 0,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'registration_no' },
+      );
+      if (error) {
+        console.warn('[Supabase] Student login upsert failed:', error.message);
+        return false;
+      }
+      return true;
+    } catch (err) {
+      console.error('[Supabase] Failed to save student login:', err);
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Clears the custom password after an admin reset. The row is kept (with its
+ * sign-in counters) instead of deleted so the access register keeps a history;
+ * a hard delete is used as the fallback for older table shapes.
+ */
+export async function deleteStudentLoginFromDB(registrationNo: string): Promise<boolean> {
+  const key = loginKeyFor(registrationNo);
+  if (!key) return false;
+
+  const localLogins = getStudentLogins();
+  const previous = localLogins[key];
+  saveStudentLogins({
+    ...localLogins,
+    [key]: { registrationNo: key, loginCount: previous?.loginCount ?? 0, lastLoginAt: previous?.lastLoginAt },
+  });
+
+  if (isSupabaseConfigured() && supabase && isSupabaseReachable !== false) {
+    try {
+      const { error } = await supabase
+        .from('student_logins')
+        .update({ custom_password: null, password_changed_at: null, updated_at: new Date().toISOString() })
+        .eq('registration_no', key);
+
+      if (error) {
+        await supabase.from('student_logins').delete().eq('registration_no', key);
+        console.warn('[Supabase] Password reset fell back to row delete:', error.message);
+      }
+      return true;
+    } catch (err) {
+      console.error('[Supabase] Failed to clear student password:', err);
+      return false;
+    }
+  }
+  return true;
 }

@@ -44,10 +44,11 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ students, cour
   const partlyPaidCount = scopedStudents.filter((s) => s.feeStatus === 'Partly Paid').length;
   const unpaidCount = scopedStudents.filter((s) => s.feeStatus === 'Unpaid' || s.feeStatus === 'Overdue').length;
 
+  // Semantic hues only: these three slices literally are the fee states.
   const paymentStatusData = [
-    { name: 'Fully Paid', value: paidCount, color: '#10b981' },
-    { name: 'Partly Paid', value: partlyPaidCount, color: '#f59e0b' },
-    { name: 'Unpaid / Overdue', value: unpaidCount, color: '#ef4444' },
+    { name: 'Fully Paid', value: paidCount, color: '#34d399' },
+    { name: 'Partly Paid', value: partlyPaidCount, color: '#fbbf24' },
+    { name: 'Unpaid / Overdue', value: unpaidCount, color: '#f87171' },
   ];
 
   // Monthly collection trend derived from the students' real payment history
@@ -95,8 +96,8 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ students, cour
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
       return (
-        <div className="bg-white border border-stone-200 p-3 rounded-xl shadow-lg text-xs text-stone-800">
-          <p className="font-bold text-stone-900 mb-1">{label || payload[0].name}</p>
+        <div className="bg-surface border border-line p-3 rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.6)] text-xs text-ink">
+          <p className="font-bold text-ink mb-1">{label || payload[0].name}</p>
           {payload.map((entry: any, index: number) => (
             <p key={`item-${index}`} className="flex items-center gap-2" style={{ color: entry.color }}>
               <span>{entry.name || 'Count'}:</span>
@@ -116,18 +117,18 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ students, cour
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Payment Status Distribution Chart (Donut Chart) */}
-      <div className="lg:col-span-5 bg-white border border-stone-200 rounded-2xl p-5 shadow-lg flex flex-col justify-between">
+      <div className="lg:col-span-5 bg-surface border border-line rounded-[22px] p-5 md:p-6 shadow-[0_10px_30px_rgba(0,0,0,0.4)] flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between mb-2">
-            <h3 className="text-base font-bold text-stone-900 flex items-center gap-2">
-              <PieIcon className="w-4 h-4 text-stone-700" />
+            <h3 className="text-base font-bold text-ink flex items-center gap-2">
+              <PieIcon className="w-4 h-4 text-ink-2" strokeWidth={2.25} />
               Student Payment Status Ratio
             </h3>
-            <span className="px-2.5 py-1 rounded-md bg-stone-100 border border-stone-200 text-[10px] font-semibold text-stone-700">
+            <span className="px-2.5 py-1 rounded-full bg-white/[0.06] border border-line text-[10px] font-semibold text-ink-3">
               {scopeLabel} · Live
             </span>
           </div>
-          <p className="text-xs text-stone-500 mb-4">
+          <p className="text-xs text-ink-3 mb-4">
             Proportion of Fully Paid, Partly Paid, and Unpaid student records.
           </p>
 
@@ -144,56 +145,56 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ students, cour
                   dataKey="value"
                 >
                   {paymentStatusData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} stroke="#0f172a" strokeWidth={2} />
+                    <Cell key={`cell-${index}`} fill={entry.color} stroke="#141416" strokeWidth={2} />
                   ))}
                 </Pie>
                 <RechartsTooltip content={<CustomTooltip />} />
                 <Legend
                   verticalAlign="bottom"
                   height={36}
-                  formatter={(value) => <span className="text-xs font-semibold text-stone-700">{value}</span>}
+                  formatter={(value) => <span className="text-xs font-semibold text-ink-2">{value}</span>}
                 />
               </PieChart>
             </ResponsiveContainer>
 
             {/* Inner Ring Text */}
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none pb-8">
-              <span className="text-2xl font-extrabold text-stone-900">{scopedStudents.length}</span>
-              <span className="text-[10px] font-semibold text-stone-500 uppercase">Students</span>
+              <span className="text-2xl font-extrabold text-ink">{scopedStudents.length}</span>
+              <span className="text-[10px] font-semibold text-ink-3 uppercase">Students</span>
             </div>
           </div>
         </div>
 
         {/* Legend Summary Pills */}
-        <div className="grid grid-cols-3 gap-2 pt-3 border-t border-stone-200 text-center text-xs">
-          <div className="p-2 rounded-xl bg-stone-100 border border-stone-200 text-stone-700">
+        <div className="grid grid-cols-3 gap-2 pt-4 border-t border-line text-center text-xs">
+          <div className="p-3 rounded-2xl bg-surface-2 border border-line text-ink-2">
             <span className="block font-bold text-sm">{paidCount}</span>
-            <span className="text-[10px]">Paid</span>
+            <span className="text-[10px] uppercase tracking-wider text-ok">Paid</span>
           </div>
-          <div className="p-2 rounded-xl bg-stone-100 border border-stone-200 text-stone-700">
+          <div className="p-3 rounded-2xl bg-surface-2 border border-line text-ink-2">
             <span className="block font-bold text-sm">{partlyPaidCount}</span>
-            <span className="text-[10px]">Partly Paid</span>
+            <span className="text-[10px] uppercase tracking-wider text-warn">Partly Paid</span>
           </div>
-          <div className="p-2 rounded-xl bg-stone-100 border border-stone-200 text-stone-700">
+          <div className="p-3 rounded-2xl bg-surface-2 border border-line text-ink-2">
             <span className="block font-bold text-sm">{unpaidCount}</span>
-            <span className="text-[10px]">Unpaid</span>
+            <span className="text-[10px] uppercase tracking-wider text-danger">Unpaid</span>
           </div>
         </div>
       </div>
 
       {/* Monthly Collection Trend Chart */}
-      <div className="lg:col-span-7 bg-white border border-stone-200 rounded-2xl p-5 shadow-lg flex flex-col justify-between">
+      <div className="lg:col-span-7 bg-surface border border-line rounded-[22px] p-5 md:p-6 shadow-[0_10px_30px_rgba(0,0,0,0.4)] flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between mb-2">
-            <h3 className="text-base font-bold text-stone-900 flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-stone-700" />
+            <h3 className="text-base font-bold text-ink flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-ink-2" strokeWidth={2.25} />
               Monthly Fee Collection Trend (₹)
             </h3>
-            <span className="px-2.5 py-1 rounded-md bg-stone-100 border border-stone-200 text-[10px] font-semibold text-stone-700">
+            <span className="px-2.5 py-1 rounded-full bg-white/[0.06] border border-line text-[10px] font-semibold text-ink-3">
               {rangeLabel}
             </span>
           </div>
-          <p className="text-xs text-stone-500 mb-4">
+          <p className="text-xs text-ink-3 mb-4">
             {courseScope === 'ALL'
               ? 'Comparison of monthly fee collections across JBT and B.Ed programs.'
               : `Monthly fee collections recorded in the ${scopeLabel}.`}
@@ -202,27 +203,27 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ students, cour
           <div className="h-64 w-full">
             {paymentCount === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center px-6 space-y-2">
-                <Inbox className="w-8 h-8 text-stone-300" />
-                <p className="text-sm font-bold text-stone-700">No payments recorded yet</p>
-                <p className="text-xs text-stone-500">
+                <Inbox className="w-8 h-8 text-ink" />
+                <p className="text-sm font-bold text-ink-2">No payments recorded yet</p>
+                <p className="text-xs text-ink-3">
                   The monthly trend builds itself as soon as {scopeLabel} fee entries are logged in the portal.
                 </p>
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={monthlyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.5} />
-                  <XAxis dataKey="month" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                  <YAxis stroke="#94a3b8" fontSize={11} tickFormatter={formatINR} tickLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                  <XAxis dataKey="month" stroke="#55555b" tick={{ fill: '#a1a1aa', fontSize: 11 }} tickLine={false} axisLine={false} />
+                  <YAxis stroke="#55555b" tick={{ fill: '#a1a1aa', fontSize: 11 }} tickFormatter={formatINR} tickLine={false} axisLine={false} />
                   <RechartsTooltip content={<CustomTooltip />} />
                   <Legend
                     verticalAlign="top"
                     align="right"
                     height={30}
-                    formatter={(value) => <span className="text-xs font-semibold text-stone-700">{value}</span>}
+                    formatter={(value) => <span className="text-xs font-semibold text-ink-2">{value}</span>}
                   />
-                  {showJbtBar && <Bar dataKey="JBT" fill="#10b981" radius={[4, 4, 0, 0]} name="JBT Program" />}
-                  {showBedBar && <Bar dataKey="BEd" fill="#6366f1" radius={[4, 4, 0, 0]} name="B.Ed Program" />}
+                  {showJbtBar && <Bar dataKey="JBT" fill="#fafafa" radius={[8, 8, 0, 0]} name="JBT Program" />}
+                  {showBedBar && <Bar dataKey="BEd" fill="#6b6b73" radius={[8, 8, 0, 0]} name="B.Ed Program" />}
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -230,17 +231,17 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ students, cour
         </div>
 
         {/* Footer Insight */}
-        <div className="flex items-center justify-between pt-3 border-t border-stone-200 text-xs text-stone-500">
+        <div className="flex items-center justify-between pt-3 border-t border-line text-xs text-ink-3">
           <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-stone-700" />
+            <TrendingUp className="w-4 h-4 text-ink-2" />
             <span>
               Peak Collection Month:{' '}
-              <strong className="text-stone-800">
+              <strong className="text-ink">
                 {peakMonth ? `${peakMonth.month} (${formatLakhs(peakMonth.amount)})` : '—'}
               </strong>
             </span>
           </div>
-          <span className="text-[11px] text-stone-600 font-medium">
+          <span className="text-[11px] text-ink-2 font-medium">
             {paymentCount} payments · {scopeLabel}
           </span>
         </div>

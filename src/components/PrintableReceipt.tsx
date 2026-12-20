@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import type { Student, PaymentRecord, SemesterFeeSlot } from '../types/feeSystem';
 import { buildPeriodFeeSlots, getPeriodYear } from '../types/feeSystem';
-import { Printer, X, CheckCircle2, ShieldCheck, MessageSquare, Loader2, ExternalLink, AlertCircle } from 'lucide-react';
+import { Printer, X, CheckCircle2, ShieldCheck, MessageSquare, Loader2, ExternalLink, AlertCircle, Download } from 'lucide-react';
 import { formatCurrencyINR } from '../utils/exportUtils';
 import {
   buildReceiptWhatsAppCaption,
@@ -19,6 +19,9 @@ interface PrintableReceiptProps {
   onClose: () => void;
   autoWhatsApp?: boolean;
   onShared?: (payment: PaymentRecord) => void;
+  // 'student' is the self-service portal view: the receipt stays printable and
+  // downloadable, but the staff-only WhatsApp delivery (and its audit entry) is hidden.
+  viewer?: 'staff' | 'student';
 }
 
 export const PrintableReceipt: React.FC<PrintableReceiptProps> = ({
@@ -27,6 +30,7 @@ export const PrintableReceipt: React.FC<PrintableReceiptProps> = ({
   onClose,
   autoWhatsApp = false,
   onShared,
+  viewer = 'staff',
 }) => {
   const [shareState, setShareState] = useState<'idle' | 'preparing' | 'sent' | 'error'>('idle');
   const [shareNotice, setShareNotice] = useState<string | null>(null);
@@ -98,44 +102,73 @@ export const PrintableReceipt: React.FC<PrintableReceiptProps> = ({
 
   const isPreparing = shareState === 'preparing';
 
+  // Student-facing copy of the PDF: no chat window is opened, so nothing is claimed as sent
+  const handleDownloadPdf = async () => {
+    if (!receiptRef.current) return;
+    setShareState('preparing');
+    setShareNotice(null);
+    const filename = receiptPdfFilename(student, payment);
+    try {
+      const pdf = await renderReceiptToPdf(receiptRef.current);
+      downloadPdf(pdf, filename);
+      setShareState('sent');
+      setShareNotice(`Receipt saved as ${filename} in your Downloads folder.`);
+    } catch {
+      setShareState('error');
+      setShareNotice('Could not prepare the PDF. Use "Print Official Receipt" and save the print output as PDF instead.');
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-50/70 backdrop-blur-md animate-fadeIn">
-      <div className="bg-white border border-stone-200 rounded-3xl max-w-3xl w-full p-6 shadow-2xl overflow-y-auto max-h-[95vh] text-stone-900 relative">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-black/75 backdrop-blur-md animate-fadeIn">
+      <div className="bg-surface border border-line rounded-[22px] max-w-3xl w-full p-6 md:p-7 shadow-[0_30px_80px_rgba(0,0,0,0.7)] overflow-y-auto max-h-[95vh] text-ink relative">
         {/* Modal Top Bar */}
-        <div className="flex items-center justify-between border-b border-stone-200 pb-4 mb-6 print:hidden">
+        <div className="flex items-center justify-between border-b border-line pb-4 mb-6 print:hidden">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-stone-700" />
-            <h2 className="text-lg font-bold text-stone-900">Official Institutional Fee Receipt</h2>
+            <CheckCircle2 className="w-5 h-5 text-ink-2" />
+            <h2 className="text-lg font-bold text-ink">Official Institutional Fee Receipt</h2>
           </div>
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => void handleSendWhatsApp()}
-              disabled={isPreparing || !savedNumber}
-              title={
-                savedNumber
-                  ? `Send this receipt to ${savedNumber} on WhatsApp`
-                  : 'No valid WhatsApp number on file - add one below'
-              }
-              className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-lg transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-                autoWhatsApp && shareState === 'idle'
-                  ? 'bg-emerald-700 hover:bg-emerald-600 text-stone-50 shadow-emerald-800/20 ring-2 ring-emerald-500/40'
-                  : 'bg-emerald-800 hover:bg-emerald-700 text-stone-50 shadow-emerald-900/15'
-              }`}
-            >
-              {isPreparing ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageSquare className="w-4 h-4" />}
-              {isPreparing ? 'Preparing PDF...' : 'Send on WhatsApp'}
-            </button>
+            {viewer === 'staff' ? (
+              <button
+                onClick={() => void handleSendWhatsApp()}
+                disabled={isPreparing || !savedNumber}
+                title={
+                  savedNumber
+                    ? `Send this receipt to ${savedNumber} on WhatsApp`
+                    : 'No valid WhatsApp number on file - add one below'
+                }
+                className={`px-4 py-2 rounded-2xl font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-60 border ${
+                  autoWhatsApp && shareState === 'idle'
+                    ? 'bg-ok/12 border-ok/30 text-ok'
+                    : 'bg-ok/10 border-ok/25 text-ok hover:bg-ok/[0.18]'
+                }`}
+              >
+                {isPreparing ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageSquare className="w-4 h-4" />}
+                {isPreparing ? 'Preparing PDF...' : 'Send on WhatsApp'}
+              </button>
+            ) : (
+              <button
+                onClick={() => void handleDownloadPdf()}
+                disabled={isPreparing}
+                title="Download this receipt as a PDF"
+                className="px-4 py-2 rounded-2xl bg-ok/10 hover:bg-ok/[0.18] border border-ok/25 text-ok font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
+              >
+                {isPreparing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                {isPreparing ? 'Preparing PDF...' : 'Download PDF'}
+              </button>
+            )}
             <button
               onClick={() => window.print()}
-              className="px-4 py-2 rounded-xl bg-rose-800 hover:bg-rose-700 text-stone-50 font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-lg shadow-rose-800/15"
+              className="px-4 py-2 rounded-2xl bg-accent hover:bg-white text-accent-fg font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-[0_6px_20px_rgba(0,0,0,0.5)] transition-colors"
             >
-              <Printer className="w-4 h-4" /> Print Official Receipt
+              <Printer className="w-4 h-4" strokeWidth={2.25} /> Print Official Receipt
             </button>
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition-colors"
+              className="p-2 rounded-2xl border border-line bg-surface-2 text-ink-3 hover:text-ink hover:bg-surface-3 hover:border-line-strong transition-colors"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" strokeWidth={2.25} />
             </button>
           </div>
         </div>
@@ -145,11 +178,11 @@ export const PrintableReceipt: React.FC<PrintableReceiptProps> = ({
           <div
             className={`mb-4 rounded-2xl border p-3 text-xs flex items-start gap-2 print:hidden ${
               shareState === 'error'
-                ? 'bg-rose-50/70 border-rose-200 text-stone-800'
-                : 'bg-emerald-50/70 border-emerald-200 text-stone-800'
+                ? 'bg-danger/10 border-danger/25 text-danger'
+                : 'bg-ok/10 border-ok/25 text-ok'
             }`}
           >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-stone-600" />
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <div className="space-y-1">
               <p className="font-semibold">{shareNotice}</p>
               {chatUrl && (
@@ -157,7 +190,7 @@ export const PrintableReceipt: React.FC<PrintableReceiptProps> = ({
                   href={chatUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-bold text-emerald-900 hover:underline"
+                  className="inline-flex items-center gap-1 font-bold underline-offset-2 hover:underline"
                 >
                   <ExternalLink className="w-3 h-3" /> Open WhatsApp chat manually
                 </a>
@@ -167,24 +200,24 @@ export const PrintableReceipt: React.FC<PrintableReceiptProps> = ({
         )}
 
         {/* Manual number entry when the student has no valid WhatsApp number */}
-        {!savedNumber && (
-          <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-xs space-y-2 print:hidden">
-            <p className="font-semibold text-stone-800">
+        {viewer === 'staff' && !savedNumber && (
+          <div className="mb-4 rounded-2xl border border-warn/25 bg-warn/10 p-3 text-xs space-y-2 print:hidden">
+            <p className="font-semibold text-ink">
               No valid WhatsApp number on file for {student.name}.
             </p>
-            <p className="text-stone-600">Enter the number to download the PDF and open that chat.</p>
+            <p className="text-ink-2">Enter the number to download the PDF and open that chat.</p>
             <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="tel"
                 value={manualNumber}
                 onChange={(e) => setManualNumber(e.target.value)}
                 placeholder="e.g. 9876543210"
-                className="flex-1 bg-white border border-stone-200 rounded-xl px-3 py-2 text-stone-900 font-mono focus:outline-none focus:border-emerald-600/50"
+                className="flex-1 bg-surface-2 border border-line rounded-2xl px-3.5 py-2.5 text-ink font-mono focus:outline-none focus:border-line-strong focus:ring-2 focus:ring-white/[0.07]"
               />
               <button
                 onClick={() => void handleSendWhatsApp(manualNumber)}
                 disabled={isPreparing}
-                className="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-stone-50 font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                className="px-4 py-2.5 rounded-2xl bg-ok/10 hover:bg-ok/[0.18] border border-ok/25 text-ok font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
               >
                 {isPreparing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MessageSquare className="w-3.5 h-3.5" />}
                 {isPreparing ? 'Preparing PDF...' : 'Download PDF & Open Chat'}

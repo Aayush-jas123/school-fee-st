@@ -44,15 +44,15 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ logs, onClose, onR
   const getLogIcon = (type: AuditLogEntry['type']) => {
     switch (type) {
       case 'PAYMENT':
-        return <DollarSign className="w-4 h-4 text-emerald-700" />;
+        return <DollarSign className="w-4 h-4 text-ok" />;
       case 'STUDENT_ADD':
-        return <UserPlus className="w-4 h-4 text-blue-700" />;
+        return <UserPlus className="w-4 h-4 text-ink-2" />;
       case 'STUDENT_EDIT':
-        return <User className="w-4 h-4 text-amber-700" />;
+        return <User className="w-4 h-4 text-ink-2" />;
       case 'REMINDER':
-        return <BellRing className="w-4 h-4 text-purple-700" />;
+        return <BellRing className="w-4 h-4 text-ink-2" />;
       default:
-        return <Settings className="w-4 h-4 text-stone-600" />;
+        return <Settings className="w-4 h-4 text-ink-2" />;
     }
   };
 
@@ -104,25 +104,25 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ logs, onClose, onR
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6 bg-black/60 backdrop-blur-md animate-fadeIn">
-      <div className="bg-white border border-stone-200 rounded-3xl max-w-3xl w-full p-5 md:p-7 shadow-2xl overflow-hidden text-stone-900 relative flex flex-col max-h-[90vh]">
+      <div className="bg-surface border border-line rounded-[22px] max-w-3xl w-full p-5 md:p-7 shadow-[0_30px_80px_rgba(0,0,0,0.7)] overflow-hidden text-ink relative flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-stone-200 pb-4 mb-4 shrink-0">
+        <div className="flex items-center justify-between border-b border-line pb-4 mb-4 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-rose-800 text-stone-50 flex items-center justify-center font-bold shadow-md shadow-rose-800/10">
-              <ShieldCheck className="w-6 h-6" />
+            <div className="w-10 h-10 rounded-[14px] bg-accent text-accent-fg flex items-center justify-center font-bold shadow-[0_2px_12px_rgba(0,0,0,0.5)]">
+              <ShieldCheck className="w-5 h-5" strokeWidth={2.25} />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-xl font-extrabold text-stone-900 tracking-tight">System Audit & Transaction Logs</h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-800/10 text-rose-800 border border-rose-800/20">
+                <h2 className="text-xl font-extrabold text-ink tracking-tight">System Audit & Transaction Logs</h2>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white/[0.06] text-ink-3 border border-line">
                   {logs.length} Total
                 </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-stone-100 text-stone-700 border border-stone-200">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-surface-2 text-ink-2 border border-line">
                   {courseScope !== 'ALL' && <Lock className="w-2.5 h-2.5" />}
                   {scopeLabel}
                 </span>
               </div>
-              <p className="text-xs text-stone-500">
+              <p className="text-xs text-ink-3">
                 {courseScope === 'ALL'
                   ? 'Live chronological trail of fee collections, admissions, and system modifications across both programs'
                   : `Only entries attributed to the ${courseScope} program are listed in this portal`}
@@ -135,44 +135,44 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ logs, onClose, onR
                 onClick={handleRefresh}
                 disabled={isRefreshing}
                 title="Refresh audit logs from database"
-                className="p-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-100 transition-colors cursor-pointer border border-stone-200 flex items-center gap-1.5 text-xs font-semibold"
+                className="p-2.5 rounded-2xl text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer border border-line flex items-center gap-1.5 text-xs font-semibold"
               >
-                <RefreshCw className={`w-4 h-4 text-rose-800 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-4 h-4 text-ink ${isRefreshing ? 'animate-spin' : ''}`} strokeWidth={2.25} />
                 <span className="hidden sm:inline">Refresh</span>
               </button>
             )}
             <button
               onClick={handleExportCSV}
               title="Export logs to CSV"
-              className="p-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-100 transition-colors cursor-pointer border border-stone-200 flex items-center gap-1.5 text-xs font-semibold"
+              className="p-2.5 rounded-2xl text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer border border-line flex items-center gap-1.5 text-xs font-semibold"
             >
-              <Download className="w-4 h-4 text-stone-600" />
+              <Download className="w-4 h-4 text-ink-2" strokeWidth={2.25} />
               <span className="hidden sm:inline">Export CSV</span>
             </button>
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition-colors cursor-pointer ml-1"
+              className="p-2.5 rounded-2xl text-ink-3 hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer ml-1"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" strokeWidth={2.25} />
             </button>
           </div>
         </div>
 
         {/* Filter and Search Bar */}
-        <div className="space-y-3 pb-3 mb-2 border-b border-stone-200 shrink-0">
+        <div className="space-y-4 pb-4 mb-2 border-b border-line shrink-0">
           <div className="relative">
-            <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={2.25} />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search by action, details, student name, operator, or LOG-ID..."
-              className="w-full pl-9 pr-8 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-900 placeholder-stone-400 focus:outline-none focus:border-rose-800/50 transition-all font-medium"
+              className="w-full pl-10 pr-9 py-2.5 bg-surface-2 border border-line rounded-2xl text-xs text-ink placeholder-muted focus:outline-none focus:border-line-strong focus:ring-2 focus:ring-white/[0.07] transition-all font-medium"
             />
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 p-0.5 rounded-full"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink-2 p-0.5 rounded-full"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -191,10 +191,10 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ logs, onClose, onR
               <button
                 key={tab.id}
                 onClick={() => setSelectedType(tab.id)}
-                className={`px-3 py-1 rounded-lg font-semibold text-[11px] whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-xl font-semibold text-[11px] whitespace-nowrap transition-all cursor-pointer border ${
                   selectedType === tab.id
-                    ? 'bg-rose-800 text-stone-50 shadow-sm'
-                    : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                    ? 'bg-accent text-accent-fg border-accent shadow-[0_4px_14px_rgba(0,0,0,0.45)]'
+                    : 'bg-surface-2 text-ink-2 border-line hover:bg-surface-3 hover:text-ink'
                 }`}
               >
                 {tab.label}
@@ -203,8 +203,8 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ logs, onClose, onR
           </div>
 
           {unattributedCount > 0 && (
-            <p className="text-[11px] text-stone-500">
-              <strong className="text-stone-700">{unattributedCount}</strong>{' '}
+            <p className="text-[11px] text-ink-3">
+              <strong className="text-ink-2">{unattributedCount}</strong>{' '}
               {unattributedCount === 1 ? 'entry is' : 'entries are'} system-level or legacy records without a program tag, so they are
               listed only in this overview.
             </p>
@@ -212,12 +212,14 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ logs, onClose, onR
         </div>
 
         {/* Logs Timeline */}
-        <div className="space-y-2.5 overflow-y-auto pr-1 text-xs flex-1">
+        <div className="space-y-3 overflow-y-auto pr-1 text-xs flex-1">
           {filteredLogs.length === 0 ? (
-            <div className="py-14 text-center text-stone-500 space-y-2">
-              <Filter className="w-8 h-8 text-stone-300 mx-auto" />
+            <div className="py-14 text-center text-ink-3 space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-white/[0.06] border border-line flex items-center justify-center mx-auto">
+                <Filter className="w-5 h-5 text-muted" strokeWidth={2.25} />
+              </div>
               <p className="font-semibold text-sm">No {scopeLabel} audit logs match current filters</p>
-              <p className="text-xs text-stone-400">Try clearing search terms or selecting a different category</p>
+              <p className="text-xs text-muted">Try clearing search terms or selecting a different category</p>
             </div>
           ) : (
             filteredLogs.map((log) => {
@@ -226,40 +228,38 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ logs, onClose, onR
               return (
                 <div
                   key={log.id}
-                  className="bg-stone-50/70 p-3.5 rounded-2xl border border-stone-200/90 flex items-start justify-between gap-3 hover:border-stone-300 transition-colors"
+                  className="bg-surface-2 p-4 rounded-2xl border border-line flex items-start justify-between gap-4 hover:border-line-strong transition-colors"
                 >
                   <div className="flex items-start gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-xl bg-white border border-stone-200 flex items-center justify-center mt-0.5 shrink-0 shadow-xs">
+                    <div className="w-8 h-8 rounded-xl bg-surface border border-line flex items-center justify-center mt-0.5 shrink-0">
                       {getLogIcon(log.type)}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="font-bold text-stone-900 text-xs">{log.action}</h4>
-                        <span className="text-[10px] text-stone-500 font-mono">({log.id})</span>
-                        <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded bg-stone-200 text-stone-700">
+                        <h4 className="font-bold text-ink text-xs">{log.action}</h4>
+                        <span className="text-[10px] text-ink-3 font-mono">({log.id})</span>
+                        <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-surface-3 text-ink-2">
                           {log.type}
                         </span>
                         <span
                           title={logCourse ? `Logged from the ${logCourse} program` : 'System-level entry with no program attribution'}
-                          className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded border ${
-                            logCourse === 'JBT'
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                              : logCourse === 'B.Ed'
-                              ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
-                              : 'bg-stone-50 text-stone-500 border-stone-200'
+                          className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full border ${
+                            logCourse
+                              ? 'bg-surface-3 text-ink-2 border-line'
+                              : 'bg-surface-2 text-ink-3 border-line'
                           }`}
                         >
                           {logCourse ?? 'System'}
                         </span>
                       </div>
-                      <p className="text-stone-700 mt-1 text-[11.5px] leading-relaxed break-words">{log.details}</p>
-                      <div className="flex items-center gap-3 text-[10px] text-stone-500 mt-2 flex-wrap">
-                        <span className="flex items-center gap-1 font-medium text-stone-700">
-                          <User className="w-3 h-3 text-stone-500" /> Operator: {operator}
+                      <p className="text-ink-2 mt-1 text-[11.5px] leading-relaxed break-words">{log.details}</p>
+                      <div className="flex items-center gap-3 text-[10px] text-ink-3 mt-2 flex-wrap">
+                        <span className="flex items-center gap-1 font-medium text-ink-2">
+                          <User className="w-3 h-3 text-ink-3" /> Operator: {operator}
                         </span>
                         <span>•</span>
-                        <span className="flex items-center gap-1 font-mono text-stone-500">
-                          <Clock className="w-3 h-3 text-stone-500" />
+                        <span className="flex items-center gap-1 font-mono text-ink-3">
+                          <Clock className="w-3 h-3 text-ink-3" />
                           {new Date(log.timestamp).toLocaleString('en-IN', {
                             day: 'numeric',
                             month: 'short',
@@ -279,14 +279,14 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ logs, onClose, onR
         </div>
 
         {/* Footer */}
-        <div className="pt-3.5 mt-3 border-t border-stone-200 flex items-center justify-between text-xs shrink-0">
-          <p className="text-stone-500 text-[11px]">
-            Showing <strong className="text-stone-800">{filteredLogs.length}</strong> of{' '}
-            <strong className="text-stone-800">{logs.length}</strong> {scopeLabel} audit transactions
+        <div className="pt-4 mt-4 border-t border-line flex items-center justify-between text-xs shrink-0">
+          <p className="text-ink-3 text-[11px]">
+            Showing <strong className="text-ink">{filteredLogs.length}</strong> of{' '}
+            <strong className="text-ink">{logs.length}</strong> {scopeLabel} audit transactions
           </p>
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs cursor-pointer transition-colors"
+            className="px-5 py-2.5 rounded-2xl bg-surface-2 hover:bg-surface-3 border border-line text-ink font-bold text-xs cursor-pointer transition-colors"
           >
             Close Audit Log
           </button>

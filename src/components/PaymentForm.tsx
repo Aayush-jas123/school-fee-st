@@ -185,44 +185,44 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       {/* Student Summary Pill */}
-      <div className="bg-stone-50/70 rounded-2xl p-4 border border-stone-200 space-y-2">
+      <div className="bg-surface-2 rounded-[22px] p-5 border border-line space-y-2.5">
         <div className="flex items-start justify-between gap-3 text-xs">
-          <span className="text-stone-500 pt-0.5">Student:</span>
+          <span className="text-ink-3 pt-0.5">Student:</span>
           <div className="flex items-center gap-2">
-            <span className="font-bold text-stone-900 text-sm">{student.name} ({student.course})</span>
+            <span className="font-bold text-ink text-sm">{student.name} ({student.course})</span>
             <button
               type="button"
               onClick={onBack}
-              className="px-2 py-1 rounded-lg bg-white border border-stone-200 text-stone-600 hover:text-stone-900 hover:border-stone-300 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer transition-all"
+              className="px-2.5 py-1 rounded-xl bg-surface border border-line text-ink-2 hover:text-ink hover:border-line-strong text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer transition-all"
             >
-              <Search className="w-3 h-3" /> Change
+              <Search className="w-3 h-3" strokeWidth={2.25} /> Change
             </button>
           </div>
         </div>
         <div className="flex items-center justify-between text-xs">
-          <span className="text-stone-500">Father's Name / Reg No:</span>
-          <span className="font-mono text-stone-700 font-semibold">{student.fatherName} | {student.registrationNo}</span>
+          <span className="text-ink-3">Father's Name / Reg No:</span>
+          <span className="font-mono text-ink-2 font-semibold">{student.fatherName} | {student.registrationNo}</span>
         </div>
-        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-stone-200 text-center">
-          <div className="bg-white p-2 rounded-xl border border-stone-200">
-            <span className="text-[10px] text-stone-500 block">Total Degree Fee</span>
-            <span className="text-xs font-bold text-stone-900">{student.totalFees > 0 ? formatCurrencyINR(student.totalFees) : 'NIL (TBD)'}</span>
+        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-line text-center">
+          <div className="bg-surface p-2 rounded-xl border border-line">
+            <span className="text-[10px] text-ink-3 block">Total Degree Fee</span>
+            <span className="text-xs font-bold text-ink">{student.totalFees > 0 ? formatCurrencyINR(student.totalFees) : 'NIL (TBD)'}</span>
           </div>
-          <div className="bg-white p-2 rounded-xl border border-stone-200">
-            <span className="text-[10px] text-stone-500 block">Total Paid So Far</span>
-            <span className="text-xs font-bold text-stone-700">{formatCurrencyINR(student.paidTillNow)}</span>
+          <div className="bg-surface p-2 rounded-xl border border-line">
+            <span className="text-[10px] text-ink-3 block">Total Paid So Far</span>
+            <span className="text-xs font-bold text-ink-2">{formatCurrencyINR(student.paidTillNow)}</span>
           </div>
-          <div className="bg-white p-2 rounded-xl border border-stone-200">
-            <span className="text-[10px] text-stone-500 block">Overall Balance</span>
-            <span className="text-xs font-bold text-stone-700">{student.totalFees > 0 ? formatCurrencyINR(student.remainingFees) : 'TBD'}</span>
+          <div className="bg-surface p-2 rounded-xl border border-line">
+            <span className="text-[10px] text-ink-3 block">Overall Balance</span>
+            <span className="text-xs font-bold text-ink-2">{student.totalFees > 0 ? formatCurrencyINR(student.remainingFees) : 'TBD'}</span>
           </div>
         </div>
       </div>
 
       {/* Target Period Window Selector */}
       <div>
-        <label className="block text-stone-700 font-semibold text-xs mb-1.5 flex items-center gap-1.5">
-          <Layers className="w-4 h-4 text-stone-700" /> Select Target {student.course === 'JBT' ? 'Session' : 'Semester'} Payment Window:
+        <label className="block text-ink-2 font-semibold text-xs mb-1.5 flex items-center gap-1.5">
+          <Layers className="w-4 h-4 text-ink-2" strokeWidth={2.25} /> Select Target {student.course === 'JBT' ? 'Session' : 'Semester'} Payment Window:
         </label>
         <div className={`grid gap-2 ${coursePeriods.length === 2 ? 'grid-cols-2' : 'grid-cols-4'}`}>
           {coursePeriods.map((period) => {
@@ -236,26 +236,26 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
                 type="button"
                 key={period}
                 onClick={() => handleSemesterChange(period)}
-                className={`p-2.5 rounded-xl border text-left transition-all relative ${
+                className={`p-3 rounded-2xl border text-left transition-all relative ${
                   isSelected
-                    ? 'bg-rose-800 border-rose-800 text-stone-50 ring-2 ring-rose-800'
-                    : 'bg-stone-50/60 border-stone-200 text-stone-500 hover:border-stone-300'
+                    ? 'bg-accent border-accent text-accent-fg shadow-[0_6px_20px_rgba(0,0,0,0.5)]'
+                    : 'bg-surface-2 border-line text-ink-3 hover:border-line-strong'
                 }`}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-1">
                   <span className="font-bold text-xs">{period}</span>
-                  <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${
+                  <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold border ${
                     isPaid
-                      ? 'bg-stone-100 text-stone-700 border border-stone-200'
+                      ? isSelected ? 'bg-black/10 text-accent-fg border-black/15' : 'bg-ok/10 text-ok border-ok/25'
                       : isPartly
-                      ? 'bg-stone-100 text-stone-700 border border-stone-200'
-                      : 'bg-stone-200 text-stone-700 border border-stone-300'
+                      ? isSelected ? 'bg-black/10 text-accent-fg border-black/15' : 'bg-warn/10 text-warn border-warn/25'
+                      : isSelected ? 'bg-black/10 text-accent-fg border-black/15' : 'bg-danger/10 text-danger border-danger/25'
                   }`}>
                     {slot?.status || 'Unpaid'}
                   </span>
                 </div>
-                <div className="text-[10px] text-stone-500 mt-1">
-                  Due: <span className="text-stone-900 font-mono font-medium">{slot && slot.totalFee > 0 ? formatCurrencyINR(slot.remainingAmount) : 'TBD'}</span>
+                <div className={`text-[10px] mt-1.5 ${isSelected ? 'text-accent-fg/70' : 'text-ink-3'}`}>
+                  Due: <span className={`font-mono font-medium ${isSelected ? 'text-accent-fg' : 'text-ink'}`}>{slot && slot.totalFee > 0 ? formatCurrencyINR(slot.remainingAmount) : 'TBD'}</span>
                 </div>
               </button>
             );
@@ -265,51 +265,51 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
 
       {/* EMI History for Selected Semester */}
       {emiCount > 0 && (
-        <div className="bg-stone-50/50 p-3 rounded-xl border border-stone-200 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-stone-700">
-            <Receipt className="w-4 h-4 text-stone-700" />
+        <div className="bg-surface-2 p-4 rounded-[22px] border border-line space-y-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-ink-2">
+            <Receipt className="w-4 h-4 text-ink-2" strokeWidth={2.25} />
             Previous EMI Installments for {selectedSemester} ({emiCount} paid):
           </div>
           <div className="space-y-1.5">
             {semesterEmiHistory.map((inst, idx) => (
-              <div key={inst.id || idx} className="flex items-center justify-between bg-white p-2 rounded-lg border border-stone-200 text-[11px]">
+              <div key={inst.id || idx} className="flex items-center justify-between bg-surface p-2.5 rounded-xl border border-line text-[11px]">
                 <div className="flex items-center gap-2">
-                  <span className="px-1.5 py-0.5 rounded bg-stone-100 text-stone-700 font-bold text-[10px]">EMI #{inst.installmentNo || idx + 1}</span>
-                  <span className="text-stone-500 font-mono">{inst.date}</span>
-                  <span className="text-stone-600">{inst.mode}</span>
+                  <span className="px-1.5 py-0.5 rounded-lg bg-surface-2 text-ink-2 font-bold text-[10px]">EMI #{inst.installmentNo || idx + 1}</span>
+                  <span className="text-ink-3 font-mono">{inst.date}</span>
+                  <span className="text-ink-2">{inst.mode}</span>
                 </div>
-                <span className="font-bold text-stone-700">{formatCurrencyINR(inst.amount)}</span>
+                <span className="font-bold text-ink-2">{formatCurrencyINR(inst.amount)}</span>
               </div>
             ))}
           </div>
-          <div className="flex items-center justify-between pt-1.5 border-t border-stone-200 text-[11px]">
-            <span className="text-stone-500">Total Paid via EMIs so far:</span>
-            <span className="font-bold text-stone-700">{formatCurrencyINR(emiTotalPaid)} of {formatCurrencyINR(currentSemSlot.totalFee)}</span>
+          <div className="flex items-center justify-between pt-1.5 border-t border-line text-[11px]">
+            <span className="text-ink-3">Total Paid via EMIs so far:</span>
+            <span className="font-bold text-ink-2">{formatCurrencyINR(emiTotalPaid)} of {formatCurrencyINR(currentSemSlot.totalFee)}</span>
           </div>
         </div>
       )}
 
       {/* Payment Form */}
-      <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+      <form onSubmit={handleSubmit} className="space-y-5 text-xs">
         {submitError && (
-          <div className="bg-red-50 border border-red-200 text-red-800 rounded-xl p-3 flex items-start gap-2 text-xs font-semibold">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="bg-danger/12 border border-danger/30 text-danger rounded-2xl p-3.5 flex items-start gap-2 text-xs font-semibold">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={2.25} />
             <span>{submitError}</span>
           </div>
         )}
 
         {/* Quick Option: Full Sem vs Custom Installment */}
-        <div className="bg-stone-50/50 p-3 rounded-xl border border-stone-200 flex items-center justify-between gap-2">
+        <div className="bg-surface-2 p-4 rounded-[22px] border border-line flex items-center justify-between gap-2">
           <div>
-            <div className="font-semibold text-stone-900">{selectedSemester} Fee: {currentSemSlot.totalFee > 0 ? formatCurrencyINR(currentSemSlot.totalFee) : 'NIL / TBD'}</div>
-            <div className="text-[11px] text-stone-500">Current {student.course === 'JBT' ? 'Session' : 'Semester'} Remaining: <span className="text-stone-700 font-bold">{currentSemSlot.totalFee > 0 ? formatCurrencyINR(currentSemSlot.remainingAmount) : 'TBD'}</span></div>
+            <div className="font-semibold text-ink">{selectedSemester} Fee: {currentSemSlot.totalFee > 0 ? formatCurrencyINR(currentSemSlot.totalFee) : 'NIL / TBD'}</div>
+            <div className="text-[11px] text-ink-3">Current {student.course === 'JBT' ? 'Session' : 'Semester'} Remaining: <span className="text-ink-2 font-bold">{currentSemSlot.totalFee > 0 ? formatCurrencyINR(currentSemSlot.remainingAmount) : 'TBD'}</span></div>
           </div>
           {currentSemSlot.remainingAmount > 0 && (
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setAmount(currentSemSlot.remainingAmount)}
-                className="px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-200 text-xs font-bold cursor-pointer"
+                className="px-3.5 py-2 rounded-2xl bg-surface-3 hover:bg-white/[0.12] text-ink-2 hover:text-ink border border-line text-xs font-bold cursor-pointer transition-colors"
               >
                 1-Click Full {student.course === 'JBT' ? 'Session' : 'Sem'} Payment ({formatCurrencyINR(currentSemSlot.remainingAmount)})
               </button>
@@ -319,17 +319,17 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
 
         {/* Payment Mode Selector */}
         <div>
-          <label className="block text-stone-700 font-medium mb-1.5">Payment Method</label>
-          <div className="grid grid-cols-5 gap-2">
+          <label className="block text-ink-2 font-medium mb-2">Payment Method</label>
+          <div className="grid grid-cols-5 gap-2.5">
             {(['UPI', 'Cash', 'NEFT', 'Cheque', 'Demand Draft'] as PaymentMode[]).map((mode) => (
               <button
                 type="button"
                 key={mode}
                 onClick={() => handleModeChange(mode)}
-                className={`py-2 px-2 rounded-xl font-semibold border transition-all text-center cursor-pointer ${
+                className={`py-2.5 px-2 rounded-2xl font-semibold border transition-all text-center cursor-pointer ${
                   paymentMode === mode
-                    ? 'bg-rose-800 border-rose-800 text-stone-50 shadow-lg shadow-rose-800/15'
-                    : 'bg-stone-50/60 border-stone-200 text-stone-500 hover:border-stone-300 hover:text-stone-900'
+                    ? 'bg-accent border-accent text-accent-fg shadow-[0_6px_20px_rgba(0,0,0,0.5)]'
+                    : 'bg-surface-2 border-line text-ink-3 hover:border-line-strong hover:text-ink'
                 }`}
               >
                 {mode}
@@ -339,9 +339,9 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
         </div>
 
         {/* Amount & Discount Inputs */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-5">
           <div>
-            <label className="block text-stone-700 font-medium mb-1">Amount to Collect (₹)</label>
+            <label className="block text-ink-2 font-medium mb-2">Amount to Collect (₹)</label>
             <div className="relative">
               <input
                 type="number"
@@ -350,12 +350,12 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
                 value={amount}
                 onChange={(e) => setAmount(Number(e.target.value))}
                 required
-                className="w-full bg-stone-50/60 border border-stone-200 rounded-xl px-3 py-2 text-stone-900 font-bold text-sm focus:outline-none focus:border-rose-800/50"
+                className="w-full bg-surface-2 border border-line rounded-2xl px-3.5 py-2.5 text-ink font-bold text-sm tabular-nums focus:outline-none focus:border-line-strong focus:ring-2 focus:ring-white/[0.07] transition-all"
               />
               <button
                 type="button"
                 onClick={() => setAmount(currentSemSlot.remainingAmount)}
-                className="absolute right-2 top-1.5 px-2 py-0.5 rounded bg-stone-100 text-stone-700 hover:bg-stone-200 text-[10px] font-bold border border-stone-200 cursor-pointer"
+                className="absolute right-2 top-2 px-2 py-1 rounded-xl bg-surface-3 text-ink-2 hover:text-ink hover:bg-white/[0.12] text-[10px] font-bold border border-line cursor-pointer"
               >
                 Full {student.course === 'JBT' ? 'Session' : 'Sem'}
               </button>
@@ -363,103 +363,103 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
           </div>
 
           <div>
-            <label className="block text-stone-700 font-medium mb-1">Scholarship / Concession (₹)</label>
+            <label className="block text-ink-2 font-medium mb-2">Scholarship / Concession (₹)</label>
             <input
               type="number"
               min={0}
               value={discount}
               onChange={(e) => setDiscount(Number(e.target.value))}
               placeholder="0"
-              className="w-full bg-stone-50/60 border border-stone-200 rounded-xl px-3 py-2 text-stone-900 font-bold text-sm focus:outline-none focus:border-rose-800/50"
+              className="w-full bg-surface-2 border border-line rounded-2xl px-3.5 py-2.5 text-ink font-bold text-sm tabular-nums placeholder-muted focus:outline-none focus:border-line-strong focus:ring-2 focus:ring-white/[0.07] transition-all"
             />
           </div>
         </div>
 
         {/* Reference & Remarks */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-5">
           <div>
-            <label className="block text-stone-700 font-medium mb-1">Transaction Ref / Cheque No.</label>
+            <label className="block text-ink-2 font-medium mb-2">Transaction Ref / Cheque No.</label>
             <input
               type="text"
               value={transactionRef}
               onChange={(e) => setTransactionRef(e.target.value)}
               required
-              className="w-full bg-stone-50/60 border border-stone-200 rounded-xl px-3 py-2 text-stone-900 font-mono focus:outline-none focus:border-rose-800/50"
+              className="w-full bg-surface-2 border border-line rounded-2xl px-3.5 py-2.5 text-ink font-mono text-sm focus:outline-none focus:border-line-strong focus:ring-2 focus:ring-white/[0.07] transition-all"
             />
           </div>
 
           <div>
-            <label className="block text-stone-700 font-medium mb-1">Remark / Purpose</label>
+            <label className="block text-ink-2 font-medium mb-2">Remark / Purpose</label>
             <input
               type="text"
               value={remark}
               onChange={(e) => setRemark(e.target.value)}
               required
               placeholder={`e.g. ${selectedSemester} Installment Fee`}
-              className="w-full bg-stone-50/60 border border-stone-200 rounded-xl px-3 py-2 text-stone-900 focus:outline-none focus:border-rose-800/50"
+              className="w-full bg-surface-2 border border-line rounded-2xl px-3.5 py-2.5 text-ink text-sm placeholder-muted focus:outline-none focus:border-line-strong focus:ring-2 focus:ring-white/[0.07] transition-all"
             />
           </div>
         </div>
 
         {/* UPI Live QR Button if UPI Mode selected */}
         {paymentMode === 'UPI' && (
-          <div className="bg-stone-100 border border-stone-200 rounded-xl p-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <QrCode className="w-5 h-5 text-stone-700" />
-              <span className="text-stone-700 font-medium">Generate Dynamic Payment QR ({selectedSemester})</span>
+          <div className="bg-surface-2 border border-line rounded-2xl p-4 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <QrCode className="w-5 h-5 text-ink-2" strokeWidth={2.25} />
+              <span className="text-ink-2 font-medium">Generate Dynamic Payment QR ({selectedSemester})</span>
             </div>
             <button
               type="button"
               onClick={() => setShowQrModal(true)}
-              className="px-3 py-1.5 rounded-lg bg-rose-800 hover:bg-rose-700 text-stone-50 font-semibold text-xs flex items-center gap-1 cursor-pointer"
+              className="px-3.5 py-2 rounded-2xl bg-accent hover:bg-white text-accent-fg font-semibold text-xs flex items-center gap-1.5 cursor-pointer shadow-[0_4px_14px_rgba(0,0,0,0.45)]"
             >
-              <QrCode className="w-3.5 h-3.5" /> Show QR
+              <QrCode className="w-3.5 h-3.5" strokeWidth={2.25} /> Show QR
             </button>
           </div>
         )}
 
         {/* Next EMI Number Preview */}
-        <div className="bg-stone-50 p-2.5 rounded-xl border border-stone-200 flex items-center justify-between text-xs">
+        <div className="bg-surface-2 p-3.5 rounded-2xl border border-line flex items-center justify-between text-xs">
           <div className="flex items-center gap-2">
-            <Clock className="w-4 h-4 text-stone-700" />
-            <span className="text-stone-700">This will be recorded as <strong className="text-stone-700">EMI #{emiCount + 1}</strong> for {selectedSemester}</span>
+            <Clock className="w-4 h-4 text-ink-2" strokeWidth={2.25} />
+            <span className="text-ink-2">This will be recorded as <strong className="text-ink-2">EMI #{emiCount + 1}</strong> for {selectedSemester}</span>
           </div>
-          <span className="text-stone-500">
-            After payment: <strong className="text-stone-700">{formatCurrencyINR(calculatedSemRemainingAfterPayment)} pending</strong>
+          <span className="text-ink-3">
+            After payment: <strong className="text-ink-2">{formatCurrencyINR(calculatedSemRemainingAfterPayment)} pending</strong>
           </span>
         </div>
 
         {/* Post-Payment Calculated Preview */}
-        <div className="bg-stone-50/60 p-3 rounded-xl border border-stone-200 flex items-center justify-between text-xs">
+        <div className="bg-surface-2 p-4 rounded-2xl border border-line flex items-center justify-between text-xs">
           <div>
-            <span className="text-stone-500 block font-medium">{selectedSemester} Balance After Payment:</span>
-            <span className="font-bold text-sm text-stone-700">
+            <span className="text-ink-3 block font-medium">{selectedSemester} Balance After Payment:</span>
+            <span className="font-bold text-sm text-ink-2 tabular-nums">
               {formatCurrencyINR(calculatedSemRemainingAfterPayment)}
             </span>
           </div>
           <div className="text-right">
-            <span className="text-stone-500 block font-medium">Overall 2-Yr Balance:</span>
-            <span className={`font-bold text-sm ${calculatedTotalRemainingAfterPayment === 0 ? 'text-stone-700' : 'text-stone-800'}`}>
+            <span className="text-ink-3 block font-medium">Overall 2-Yr Balance:</span>
+            <span className={`font-bold text-sm tabular-nums ${calculatedTotalRemainingAfterPayment === 0 ? 'text-ok' : 'text-ink'}`}>
               {formatCurrencyINR(calculatedTotalRemainingAfterPayment)}
             </span>
           </div>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-stone-200">
+        <div className="flex items-center justify-end gap-3 pt-4 border-t border-line">
           <button
             type="button"
             onClick={onBack}
-            className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-semibold cursor-pointer"
+            className="px-4 py-2.5 rounded-2xl bg-surface-2 hover:bg-surface-3 border border-line hover:border-line-strong text-ink-2 hover:text-ink font-semibold cursor-pointer transition-all"
           >
             Back to Search
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="px-5 py-2.5 rounded-xl bg-rose-800 hover:bg-rose-700 text-stone-50 font-bold shadow-lg shadow-rose-800/10 flex items-center gap-2 cursor-pointer disabled:opacity-60"
+            className="px-5 py-2.5 rounded-2xl bg-accent hover:bg-white text-accent-fg font-bold shadow-[0_6px_20px_rgba(0,0,0,0.5)] flex items-center gap-2 cursor-pointer disabled:opacity-60 transition-all"
           >
-            <CheckCircle2 className="w-4 h-4" />
+            <CheckCircle2 className="w-4 h-4" strokeWidth={2.25} />
             {isSubmitting ? 'Processing...' : 'Confirm & Print Receipt'}
           </button>
         </div>
@@ -468,17 +468,17 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
       {/* Dynamic UPI QR Modal overlay */}
       {showQrModal && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-white border border-stone-200 rounded-3xl p-6 max-w-sm w-full text-center space-y-4 relative">
+          <div className="bg-surface border border-line rounded-[22px] p-6 max-w-sm w-full text-center space-y-4 relative">
             <button
               onClick={() => setShowQrModal(false)}
-              className="absolute right-4 top-4 p-1.5 rounded-full bg-stone-100 text-stone-500 hover:text-stone-900 cursor-pointer"
+              className="absolute right-4 top-4 p-2 rounded-xl bg-surface-2 border border-line text-ink-3 hover:text-ink cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" strokeWidth={2.25} />
             </button>
-            <h3 className="text-lg font-bold text-stone-900">Scan & Pay via UPI</h3>
-            <p className="text-xs text-stone-500">GPay, PhonePe, Paytm, BHIM</p>
+            <h3 className="text-lg font-bold text-ink">Scan & Pay via UPI</h3>
+            <p className="text-xs text-ink-3">GPay, PhonePe, Paytm, BHIM</p>
 
-            <div className="bg-white p-4 rounded-2xl inline-block border-4 border-stone-200 shadow-lg">
+            <div className="bg-white p-4 rounded-2xl inline-block border-4 border-line-strong shadow-[0_16px_40px_rgba(0,0,0,0.6)]">
               {/* SVG QR Code Simulation */}
               <svg className="w-48 h-48 mx-auto" viewBox="0 0 100 100">
                 <rect width="100" height="100" fill="white" />
@@ -507,13 +507,13 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
             </div>
 
             <div className="space-y-1 text-xs">
-              <p className="font-bold text-stone-700 text-sm">{formatCurrencyINR(amount)}</p>
-              <p className="text-stone-500 font-mono text-[11px]">{student.name} ({student.registrationNo})</p>
+              <p className="font-bold text-ink-2 text-sm">{formatCurrencyINR(amount)}</p>
+              <p className="text-ink-3 font-mono text-[11px]">{student.name} ({student.registrationNo})</p>
             </div>
 
             <button
               onClick={() => setShowQrModal(false)}
-              className="w-full py-2 bg-rose-800 hover:bg-rose-700 text-stone-50 rounded-xl text-xs font-semibold cursor-pointer"
+              className="w-full py-2.5 bg-accent hover:bg-white text-accent-fg rounded-2xl text-xs font-semibold cursor-pointer"
             >
               Close QR Code
             </button>

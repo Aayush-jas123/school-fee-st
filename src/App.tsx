@@ -11,6 +11,7 @@ import {
 } from './utils/courseScope';
 import { LoginPage } from './views/LoginPage';
 import { CourseSelectionPage } from './views/CourseSelectionPage';
+import { StudentPortalPage } from './views/StudentPortalPage';
 import { NavbarHeader } from './components/NavbarHeader';
 import { SidebarNav } from './components/SidebarNav';
 import { DashboardSummaryCards } from './components/DashboardSummaryCards';
@@ -28,6 +29,7 @@ import { StudentReceiptModal } from './components/StudentReceiptModal';
 import { ImportDataModal } from './components/ImportDataModal';
 import { ReceiptCenterPanel } from './components/ReceiptCenterPanel';
 import { BackupRestorePanel } from './components/BackupRestorePanel';
+import { StudentPortalAccessPanel } from './components/StudentPortalAccessPanel';
 import { UserPlus, DollarSign, Download, RefreshCw, CheckCircle2, Upload, AlertTriangle } from 'lucide-react';
 
 import {
@@ -45,9 +47,48 @@ import {
   addAuditLogToDB,
   fetchFeeRulesFromDB,
   saveFeeRulesToDB,
+  fetchStudentLoginsFromDB,
+  saveStudentLoginToDB,
+  deleteStudentLoginFromDB,
   getSupabaseReachable,
 } from './services/supabaseService';
+import {
+  getStudentLogin,
+  getStudentLogins,
+  loginKeyFor,
+  recordStudentLogin,
+  validateStudentPasswordChange,
+  STUDENT_SESSION_KEY,
+  type StudentLoginMap,
+} from './utils/studentAuth';
 import { exportStudentsToCSV, formatCurrencyINR } from './utils/exportUtils';
+
+/**
+ * Shown when a student session outlives its record (deleted or the registration
+ * number was edited), instead of silently rendering an empty portal.
+ */
+function StudentSessionExpired({ onLogout }: { onLogout: () => void }) {
+  return (
+    <div className="min-h-screen bg-canvas text-ink flex items-center justify-center p-6">
+      <div className="bg-surface border border-line rounded-[26px] p-8 max-w-md text-center">
+        <div className="w-12 h-12 rounded-[14px] mx-auto mb-4 flex items-center justify-center bg-white/[0.06] border border-line">
+          <AlertTriangle className="w-6 h-6 text-ink" strokeWidth={2.25} />
+        </div>
+        <h2 className="text-base font-bold text-ink mb-2">Admission record not available</h2>
+        <p className="text-xs text-muted leading-relaxed mb-6">
+          Your student account could not be matched to an admission record on this device. Please sign in again, or
+          contact the accounts office if the problem continues.
+        </p>
+        <button
+          onClick={onLogout}
+          className="w-full py-3 bg-accent hover:bg-white text-accent-fg rounded-2xl text-xs font-semibold transition-colors cursor-pointer"
+        >
+          Back to Sign in
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function App() {
   // Navigation & Authentication state (Persisted across refreshes)
@@ -78,11 +119,36 @@ export function App() {
       const saved = localStorage.getItem('shanti_auth_session');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed?.role) return parsed.role;
+        if (parsed?.role === 'admin' || parsed?.role === 'clerk') return parsed.role;
       }
     } catch {}
     return 'admin';
   });
+
+  // Student self-service session: an auth payload without authMode is a staff session,
+  // so everyone already signed in keeps their access after this change.
+  const [authMode, setAuthMode] = useState<'staff' | 'student'>(() => {
+    try {
+      const saved = localStorage.getItem('shanti_auth_session');
+      if (saved && JSON.parse(saved)?.authMode === 'student') return 'student';
+    } catch {}
+    return 'staff';
+  });
+
+  const [studentRegNo, setStudentRegNo] = useState<string | null>(() => {
+    try {
+      const saved = localStorage.getItem('shanti_auth_session');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.authMode === 'student' && parsed?.studentRegNo) return loginKeyFor(parsed.studentRegNo);
+      }
+    } catch {}
+    return null;
+  });
+
+  const [studentLogins, setStudentLogins] = useState<StudentLoginMap>(() => getStudentLogins());
+  // Staff-side inspection of a single student's portal, never a second identity
+  const [previewStudent, setPreviewStudent] = useState<Student | null>(null);
 
   const [activeView, setActiveView] = useState<'course_select' | 'dashboard'>(() => {
     try {
@@ -176,10 +242,11 @@ export function App() {
     setIsSyncing(true);
     try {
       console.log('[App] Synchronizing live data with database...');
-      const [fetchedStudents, fetchedLogs, fetchedRules] = await Promise.all([
+      const [fetchedStudents, fetchedLogs, fetchedRules, fetchedLogins] = await Promise.all([
         fetchStudentsFromDB(),
         fetchAuditLogsFromDB(),
         fetchFeeRulesFromDB(),
+        fetchStudentLoginsFromDB(),
       ]);
 
       const isLive = getSupabaseReachable();
@@ -187,6 +254,7 @@ export function App() {
       setStudents(fetchedStudents);
       setAuditLogs(fetchedLogs);
       setFeeRules(fetchedRules);
+      setStudentLogins(fetchedLogins);
 
       const nowTime = new Date().toLocaleTimeString('en-IN', {
         hour: '2-digit',
@@ -231,18 +299,103 @@ export function App() {
     setStaffName(name);
     setUserRole(role);
     setIsLoggedIn(true);
+    setAuthMode('staff');
+    setStudentRegNo(null);
+    setPreviewStudent(null);
     setActiveView('course_select');
     try {
       localStorage.setItem('shanti_auth_session', JSON.stringify({
         isLoggedIn: true,
+        authMode: 'staff',
         staffName: name,
         role,
         timestamp: Date.now(),
       }));
       localStorage.setItem('shanti_active_view', 'course_select');
+      localStorage.removeItem(STUDENT_SESSION_KEY);
     } catch (e) {
       console.warn('Failed to persist auth session:', e);
     }
+  };
+
+  // Student self-service login: one identity per browser session, so it replaces any staff session
+  const handleStudentLoginSuccess = async (student: Student) => {
+    const key = loginKeyFor(student.registrationNo);
+    const nextLogins = recordStudentLogin(key, studentLogins);
+    setStudentLogins(nextLogins);
+    setAuthMode('student');
+    setStudentRegNo(key);
+    setStaffName(student.name);
+    setIsLoggedIn(true);
+    setPreviewStudent(null);
+    try {
+      localStorage.setItem('shanti_auth_session', JSON.stringify({
+        isLoggedIn: true,
+        authMode: 'student',
+        studentRegNo: key,
+        staffName: student.name,
+        timestamp: Date.now(),
+      }));
+      localStorage.setItem(STUDENT_SESSION_KEY, key);
+    } catch (e) {
+      console.warn('Failed to persist student session:', e);
+    }
+
+    await saveStudentLoginToDB(nextLogins[key]);
+    await addAuditLogToDB({
+      action: 'Student Portal Login',
+      details: `${student.name} (${key}) signed in to the ${student.course} student fee portal`,
+      staffName: `Student Portal · ${student.name}`,
+      type: 'SETTINGS',
+      course: student.course,
+    });
+    refreshAuditLogs();
+  };
+
+  const handleStudentPasswordChange = async (current: string, next: string) => {
+    if (!activeStudent) return { ok: false, message: 'Session expired. Please sign in again.' };
+    const result = validateStudentPasswordChange(activeStudent, current, next, studentLogins);
+    if (!result.ok || !result.state) return { ok: false, message: result.message };
+
+    const key = result.state.registrationNo;
+    setStudentLogins((prev) => ({ ...prev, [key]: result.state as StudentLoginMap[string] }));
+    await saveStudentLoginToDB(result.state);
+    await addAuditLogToDB({
+      action: 'Student Password Changed',
+      details: `${activeStudent.name} (${key}) updated their own student portal password`,
+      staffName: `Student Portal · ${activeStudent.name}`,
+      type: 'SETTINGS',
+      course: activeStudent.course,
+    });
+    refreshAuditLogs();
+    return { ok: true, message: 'Password updated. Use it the next time you sign in.' };
+  };
+
+  // The only write action on the access register: a student who forgets a changed
+  // password has no self-service recovery path, so staff reset it to the mobile number.
+  const handleResetStudentLogin = async (student: Student) => {
+    if (userRole === 'clerk') return;
+    const key = loginKeyFor(student.registrationNo);
+    const confirmed = window.confirm(
+      `Reset the portal password for ${student.name} (${key}) back to the mobile number on their record?`,
+    );
+    if (!confirmed) return;
+
+    const previous = getStudentLogin(key, studentLogins);
+    setStudentLogins((prev) => ({
+      ...prev,
+      [key]: { registrationNo: key, lastLoginAt: previous?.lastLoginAt, loginCount: previous?.loginCount ?? 0 },
+    }));
+    await deleteStudentLoginFromDB(key);
+    await addAuditLogToDB({
+      action: 'Student Portal Password Reset',
+      details: `Portal password for ${student.name} (${key}) reset to the registered mobile number`,
+      staffName,
+      type: 'SETTINGS',
+      course: student.course,
+    });
+    refreshAuditLogs();
+    showToast(`Password for ${student.name} reset to their registered mobile number`);
   };
 
   // Logout handler
@@ -252,11 +405,15 @@ export function App() {
       localStorage.removeItem('shanti_active_view');
       localStorage.removeItem('shanti_selected_course');
       localStorage.removeItem('shanti_selected_session');
+      localStorage.removeItem(STUDENT_SESSION_KEY);
     } catch (e) {
       console.warn('Failed to clear auth session:', e);
     }
     setIsLoggedIn(false);
     setActiveView('course_select');
+    setAuthMode('staff');
+    setStudentRegNo(null);
+    setPreviewStudent(null);
   };
 
   // Course Selection handler
@@ -324,6 +481,13 @@ export function App() {
     () => filterStudentsByCourse(students, selectedCourse),
     [students, selectedCourse],
   );
+
+  // The signed-in student's own record, re-derived on every sync so the portal can
+  // never serve a stale or another student's row.
+  const activeStudent = useMemo(() => {
+    if (authMode !== 'student' || !studentRegNo) return null;
+    return students.find((s) => loginKeyFor(s.registrationNo) === studentRegNo) ?? null;
+  }, [authMode, students, studentRegNo]);
 
   const scopedFeeRules = useMemo(
     () => filterRulesByCourse(feeRules, selectedCourse),
@@ -633,7 +797,52 @@ export function App() {
 
   // Render Login Page if not logged in
   if (!isLoggedIn) {
-    return <LoginPage onLoginSuccess={handleLoginSuccess} />;
+    return (
+      <LoginPage
+        onLoginSuccess={handleLoginSuccess}
+        students={students}
+        onStudentLoginSuccess={handleStudentLoginSuccess}
+      />
+    );
+  }
+
+  // A student session sees only their own portal: no course picker, no sidebar, no other records
+  if (authMode === 'student') {
+    if (!activeStudent) {
+      // On a cloud-first device the roster may still be arriving; do not call that a dead session
+      if (isSyncing) {
+        return (
+          <div className="min-h-screen bg-canvas text-ink flex items-center justify-center p-6">
+            <div className="flex items-center gap-3 text-xs font-semibold text-ink-3">
+              <RefreshCw className="w-4 h-4 animate-spin" /> Loading your fee statement...
+            </div>
+          </div>
+        );
+      }
+      return <StudentSessionExpired onLogout={handleLogout} />;
+    }
+    return (
+      <StudentPortalPage
+        student={activeStudent}
+        loginState={getStudentLogin(activeStudent.registrationNo, studentLogins)}
+        onChangePassword={handleStudentPasswordChange}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  // Staff preview of one student's portal, rendered above the admin shell so it is
+  // byte-identical to what that student sees
+  if (previewStudent) {
+    return (
+      <StudentPortalPage
+        student={previewStudent}
+        previewMode
+        loginState={getStudentLogin(previewStudent.registrationNo, studentLogins)}
+        onLogout={() => setPreviewStudent(null)}
+        logoutLabel="Exit preview"
+      />
+    );
   }
 
   // Render Course Selection Page if activeView === 'course_select'
@@ -649,7 +858,7 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900 flex flex-col font-sans antialiased selection:bg-rose-800/10 selection:text-stone-900">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col font-sans antialiased selection:bg-white/15 selection:text-ink">
       {/* Top Header Navbar */}
       <NavbarHeader
         selectedCourse={selectedCourse}
@@ -676,11 +885,11 @@ export function App() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.3 }}
-            className={`fixed bottom-6 right-6 z-50 text-stone-50 px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 font-semibold text-xs max-w-md ${
-              toastTone === 'error' ? 'bg-stone-900 shadow-stone-900/20' : 'bg-rose-800 shadow-rose-800/10'
+            className={`fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.6)] flex items-center gap-3 font-semibold text-xs max-w-md border ${
+              toastTone === 'error' ? 'bg-danger/12 border-danger/35 text-danger' : 'bg-surface-3 border-line-strong text-ink'
             }`}
           >
-            {toastTone === 'error' ? <AlertTriangle className="w-5 h-5 shrink-0" /> : <CheckCircle2 className="w-5 h-5 shrink-0" />}
+            {toastTone === 'error' ? <AlertTriangle className="w-5 h-5 shrink-0" strokeWidth={2.25} /> : <CheckCircle2 className="w-5 h-5 shrink-0" strokeWidth={2.25} />}
             <span>{toastMessage}</span>
           </motion.div>
         )}
@@ -705,31 +914,31 @@ export function App() {
         />
 
         {/* Dashboard Content Workspace */}
-        <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-8 overflow-y-auto max-w-7xl mx-auto w-full">
+        <main className="flex-1 p-5 md:p-8 lg:p-10 space-y-10 overflow-y-auto max-w-[1360px] mx-auto w-full">
           {/* Top Banner & Quick Executive CTAs */}
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
-            className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white border border-stone-200 rounded-3xl p-6 shadow-lg relative overflow-hidden backdrop-blur-sm"
+            className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 bg-surface border border-line rounded-[26px] p-6 md:p-8 shadow-[0_14px_40px_rgba(0,0,0,0.45)] relative overflow-hidden"
           >
-            {/* Subtle gradient overlay */}
-            <div className="absolute inset-0 bg-gradient-to-br from-rose-800/[0.03] via-transparent to-amber-700/[0.03] pointer-events-none" />
+            {/* Single neutral elevation wash */}
+            <div className="absolute inset-0 bg-white/[0.02] pointer-events-none" />
 
             <div className="relative z-10">
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className="text-[11px] font-bold text-stone-700 uppercase tracking-widest bg-stone-100 px-2.5 py-0.5 rounded-full border border-stone-200">
+              <div className="flex items-center gap-2.5 mb-2">
+                <span className="text-[11px] font-bold text-ink-2 uppercase tracking-[0.14em] bg-white/[0.06] px-2.5 py-1 rounded-full border border-line">
                   {blockEditing ? (isClerkUser ? 'Clerk View-Only Access' : 'Read-Only Overview Portal') : 'Institutional Fee Portal'}
                 </span>
-                <span className="text-stone-500">•</span>
-                <span className={`text-xs font-semibold ${blockEditing ? 'text-stone-500' : 'text-stone-700'}`}>
+                <span className="text-ink-3">•</span>
+                <span className={`text-xs font-semibold ${blockEditing ? 'text-ink-3' : 'text-ink-2'}`}>
                   {blockEditing ? 'Viewing Scoped Data (Editing Locked)' : `${scopeLabel} Selected`}
                 </span>
               </div>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-stone-900 tracking-tight">
+              <h1 className="text-2xl md:text-[1.75rem] font-bold text-ink tracking-tight">
                 {blockEditing ? `${scopeLabel} — View-Only Mode` : `${scopeLabel} Fee Management`}
               </h1>
-              <p className="text-xs text-stone-500 mt-1 max-w-xl">
+              <p className="text-xs text-muted mt-2 max-w-xl leading-relaxed">
                 {blockEditing
                   ? (isClerkUser
                     ? `You are logged in with clerk privileges. ${selectedCourse === 'ALL' ? 'All program data is visible' : `Only ${scopeLabel} data is visible`} but editing, payments, and record modifications are restricted.`
@@ -739,23 +948,23 @@ export function App() {
             </div>
 
             {/* Quick CTAs */}
-            <div className="flex flex-wrap items-center gap-2.5 relative z-10">
+            <div className="flex flex-wrap items-center gap-3 relative z-10">
               {!blockEditing && (
                 <>
                   <button
                     onClick={() => setShowImportModal(true)}
-                    className="px-4 py-2.5 rounded-xl bg-rose-800 hover:bg-rose-700 text-stone-50 text-xs font-bold shadow-lg shadow-rose-800/10 flex items-center gap-1.5 cursor-pointer transition-all duration-200 hover:-translate-y-0.5"
+                    className="px-4 py-2.5 rounded-2xl bg-accent hover:bg-white text-accent-fg text-xs font-semibold shadow-[0_6px_20px_rgba(0,0,0,0.45)] flex items-center gap-2 cursor-pointer transition-all duration-200 hover:-translate-y-0.5"
                   >
-                    <Upload className="w-4 h-4" /> Import Data
+                    <Upload className="w-4 h-4" strokeWidth={2.25} /> Import Data
                   </button>
 
                   <motion.button
                     whileHover={{ scale: 1.02, y: -1 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={() => setShowAddStudent(true)}
-                    className="px-4 py-2.5 rounded-xl bg-rose-800 hover:bg-rose-700 text-stone-50 text-xs font-bold shadow-lg shadow-rose-800/10 flex items-center gap-1.5 cursor-pointer transition-all duration-200"
+                    className="px-4 py-2.5 rounded-2xl bg-accent hover:bg-white text-accent-fg text-xs font-semibold shadow-[0_6px_20px_rgba(0,0,0,0.45)] flex items-center gap-2 cursor-pointer transition-all duration-200"
                   >
-                    <UserPlus className="w-4 h-4" /> New Admission
+                    <UserPlus className="w-4 h-4" strokeWidth={2.25} /> New Admission
                   </motion.button>
                 </>
               )}
@@ -765,18 +974,18 @@ export function App() {
                 whileHover={{ scale: 1.02, y: -1 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => openFeeWorkspace('collect')}
-                className="px-4 py-2.5 rounded-xl bg-rose-800 hover:bg-rose-700 text-stone-50 text-xs font-bold shadow-lg shadow-rose-800/10 flex items-center gap-1.5 cursor-pointer transition-all duration-200"
+                className="px-4 py-2.5 rounded-2xl bg-accent hover:bg-white text-accent-fg text-xs font-semibold shadow-[0_6px_20px_rgba(0,0,0,0.45)] flex items-center gap-2 cursor-pointer transition-all duration-200"
               >
-                <DollarSign className="w-4 h-4" /> Fee Collection
+                <DollarSign className="w-4 h-4" strokeWidth={2.25} /> Fee Collection
               </motion.button>
 
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => exportStudentsToCSV(dashboardStudents)}
-                className="px-3.5 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold border border-stone-200 transition-all duration-200 flex items-center gap-1.5 hover:border-stone-300"
+                className="px-3.5 py-2.5 rounded-2xl bg-surface-2 hover:bg-surface-3 text-ink-2 text-xs font-semibold border border-line transition-all duration-200 flex items-center gap-2 hover:border-line-strong"
               >
-                <Download className="w-3.5 h-3.5 text-stone-600" /> Export CSV
+                <Download className="w-3.5 h-3.5 text-ink-2" strokeWidth={2.25} /> Export CSV
               </motion.button>
 
               <motion.button
@@ -785,12 +994,12 @@ export function App() {
                 onClick={() => handleSyncCloudData(true)}
                 disabled={isSyncing}
                 title={lastSyncTime ? `Last synced with cloud at ${lastSyncTime}` : 'Sync live database records'}
-                className="px-3.5 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-bold border border-stone-200 transition-all duration-200 flex items-center gap-2 hover:border-stone-300 cursor-pointer shadow-xs disabled:opacity-60"
+                className="px-3.5 py-2.5 rounded-2xl bg-surface-2 hover:bg-surface-3 text-ink-2 text-xs font-semibold border border-line transition-all duration-200 flex items-center gap-2 hover:border-line-strong cursor-pointer shadow-xs disabled:opacity-60"
               >
-                <RefreshCw className={`w-3.5 h-3.5 text-rose-800 ${isSyncing ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 text-ink ${isSyncing ? 'animate-spin' : ''}`} />
                 <span>{isSyncing ? 'Syncing...' : 'Sync Cloud'}</span>
                 {isDbConnected && (
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" title="Database Connected" />
+                  <span className="w-2 h-2 rounded-full bg-ok/15 animate-pulse" title="Database Connected" />
                 )}
               </motion.button>
             </div>
@@ -848,6 +1057,19 @@ export function App() {
               onViewReceipt={(s, p) => setPrintableReceiptData({ student: s, payment: p })}
               isReadOnly={blockEditing}
               courseScope={selectedCourse}
+            />
+          )}
+
+          {/* TAB 8: STUDENT PORTAL ACCESS — view-only register of student logins, in every portal mode */}
+          {currentTab === 'student_access' && (
+            <StudentPortalAccessPanel
+              students={scopedStudents}
+              logins={studentLogins}
+              courseScope={selectedCourse}
+              isAdmin={!isClerkUser}
+              onPreviewStudent={(s) => setPreviewStudent(s)}
+              onResetPassword={handleResetStudentLogin}
+              onGoToDirectory={() => setCurrentTab('students')}
             />
           )}
 

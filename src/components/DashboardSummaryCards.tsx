@@ -45,7 +45,6 @@ export const DashboardSummaryCards: React.FC<DashboardSummaryCardsProps> = ({
       value: totalStudents.toString(),
       subtext: isScoped ? `Enrolled in the ${courseScope} program` : 'Enrolled across all programs',
       icon: Users,
-      accent: 'neutral',
     },
     {
       id: 'expected_fee',
@@ -53,7 +52,6 @@ export const DashboardSummaryCards: React.FC<DashboardSummaryCardsProps> = ({
       value: formatINR(totalFeeExpected),
       subtext: 'Annual gross curriculum fees',
       icon: Wallet,
-      accent: 'neutral',
     },
     {
       id: 'collected_fee',
@@ -61,7 +59,6 @@ export const DashboardSummaryCards: React.FC<DashboardSummaryCardsProps> = ({
       value: formatINR(totalFeeCollected),
       subtext: `${collectionPercentage}% of total expected fee`,
       icon: IndianRupee,
-      accent: 'neutral',
     },
     {
       id: 'pending_fee',
@@ -69,44 +66,39 @@ export const DashboardSummaryCards: React.FC<DashboardSummaryCardsProps> = ({
       value: formatINR(totalPendingFees),
       subtext: 'Outstanding balance across students',
       icon: Clock,
-      accent: 'neutral',
-    },
-    {
-      id: 'fully_paid',
-      title: 'Fully Paid Students',
-      value: fullyPaidStudents.toString(),
-      subtext: `${totalStudents > 0 ? Math.round((fullyPaidStudents / totalStudents) * 100) : 0}% clearance rate`,
-      icon: CheckCircle,
-      accent: 'ok',
-      statusTag: 'Paid Status',
-    },
-    {
-      id: 'partly_paid',
-      title: 'Partly Paid Students',
-      value: partlyPaidStudents.toString(),
-      subtext: 'Active installment plans',
-      icon: AlertTriangle,
-      accent: 'warn',
-      statusTag: 'Partly Paid',
-    },
-    {
-      id: 'unpaid',
-      title: 'Unpaid / Overdue',
-      value: unpaidStudents.toString(),
-      subtext: 'Requires fee reminder alert',
-      icon: XCircle,
-      accent: 'danger',
-      statusTag: 'Unpaid Dues',
     },
   ];
 
-  // Monochrome plates: only the three payment-status tags carry hue.
-  const accentStyles: Record<string, { iconBg: string; border: string; tagBg: string; tagText: string; tagBorder: string }> = {
-    neutral: { iconBg: 'bg-white/[0.06] border-line', border: 'hover:border-line-strong', tagBg: 'bg-white/[0.06]', tagText: 'text-ink-3', tagBorder: 'border-line' },
-    ok: { iconBg: 'bg-white/[0.06] border-line', border: 'hover:border-line-strong', tagBg: 'bg-ok/10', tagText: 'text-ok', tagBorder: 'border-ok/25' },
-    warn: { iconBg: 'bg-white/[0.06] border-line', border: 'hover:border-line-strong', tagBg: 'bg-warn/10', tagText: 'text-warn', tagBorder: 'border-warn/25' },
-    danger: { iconBg: 'bg-white/[0.06] border-line', border: 'hover:border-line-strong', tagBg: 'bg-danger/10', tagText: 'text-danger', tagBorder: 'border-danger/25' },
-  };
+  // Payment status is the only thing on this view that earns a hue.
+  const statusSegments = [
+    {
+      id: 'paid',
+      label: 'Fully Paid',
+      count: fullyPaidStudents,
+      icon: CheckCircle,
+      tint: 'bg-ok/10 border-ok/25 text-ok',
+      text: 'text-ok',
+      bar: 'bg-ok/60',
+    },
+    {
+      id: 'partly',
+      label: 'Partly Paid',
+      count: partlyPaidStudents,
+      icon: AlertTriangle,
+      tint: 'bg-warn/10 border-warn/25 text-warn',
+      text: 'text-warn',
+      bar: 'bg-warn/55',
+    },
+    {
+      id: 'unpaid',
+      label: 'Unpaid / Overdue',
+      count: unpaidStudents,
+      icon: XCircle,
+      tint: 'bg-danger/10 border-danger/25 text-danger',
+      text: 'text-danger',
+      bar: 'bg-danger/45',
+    },
+  ];
 
   return (
     <div className="space-y-5">
@@ -150,48 +142,83 @@ export const DashboardSummaryCards: React.FC<DashboardSummaryCardsProps> = ({
         </motion.div>
       )}
 
-      {/* Grid of 7 Summary Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4 lg:gap-5">
+      {/* Grid of 4 Summary Metric Cards */}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 md:gap-5">
         {cards.map((card, idx) => {
           const Icon = card.icon;
-          const style = accentStyles[card.accent] ?? accentStyles.neutral;
           return (
             <motion.div
               key={card.id}
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: idx * 0.06, duration: 0.4 }}
-              className={`min-w-0 bg-surface border border-line rounded-[22px] p-4 md:p-5 shadow-[0_10px_30px_rgba(0,0,0,0.4)] transition-all duration-300 relative overflow-hidden group card-premium ${style.border}`}
+              className="min-w-0 bg-surface border border-line rounded-[22px] p-5 md:p-6 shadow-[0_10px_30px_rgba(0,0,0,0.4)] transition-all duration-300 relative overflow-hidden group card-premium hover:border-line-strong"
             >
               {/* Subtle elevation wash on hover */}
               <div className="absolute inset-0 bg-white/[0.02] opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
 
-              <div className="flex items-center justify-between mb-4 relative">
-                <span className="text-[10px] font-semibold text-ink-3 uppercase tracking-[0.12em] truncate pr-2">
+              <div className="flex items-center justify-between gap-3 mb-4 relative">
+                <span className="text-[11px] font-semibold text-ink-3 uppercase tracking-[0.1em] leading-tight">
                   {card.title}
                 </span>
-                <div className={`w-8 h-8 shrink-0 rounded-xl ${style.iconBg} text-ink-2 flex items-center justify-center`}>
-                  <Icon className="w-[15px] h-[15px]" strokeWidth={2.25} />
+                <div className="w-10 h-10 shrink-0 rounded-[14px] bg-white/[0.06] border border-line text-ink-2 flex items-center justify-center">
+                  <Icon className="w-[18px] h-[18px]" strokeWidth={2.25} />
                 </div>
               </div>
 
               <div className="mb-2.5 relative">
-                <span className="text-[15px] md:text-[19px] font-bold text-ink tracking-tight truncate block">
+                <span className="block text-[18px] md:text-[21px] xl:text-[23px] font-bold text-ink tracking-tight leading-tight tabular-nums">
                   {card.value}
                 </span>
               </div>
 
-              <div className="flex items-start justify-between gap-2 text-[11px] text-muted relative">
-                <span className="leading-snug">{card.subtext}</span>
-                {card.statusTag && (
-                  <span className={`shrink-0 px-2 py-0.5 rounded-full border text-[10px] font-bold ${style.tagBg} ${style.tagText} ${style.tagBorder}`}>
-                    {card.statusTag}
-                  </span>
-                )}
-              </div>
+              <p className="text-xs leading-snug text-ink-3 relative">{card.subtext}</p>
             </motion.div>
           );
         })}
+      </div>
+
+      {/* Collection status - the three former count cards merged into one */}
+      <div className="bg-surface border border-line rounded-[22px] p-3 md:p-4 shadow-[0_10px_30px_rgba(0,0,0,0.4)]">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          {statusSegments.map((segment, idx) => {
+            const SegIcon = segment.icon;
+            const pct = totalStudents > 0 ? Math.round((segment.count / totalStudents) * 100) : 0;
+            return (
+              <motion.div
+                key={segment.id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.06, duration: 0.4 }}
+                className="min-w-0 rounded-[16px] bg-white/[0.03] border border-line px-4 md:px-5 py-4"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className={`w-8 h-8 shrink-0 rounded-xl border flex items-center justify-center ${segment.tint}`}>
+                      <SegIcon className="w-4 h-4" strokeWidth={2.25} />
+                    </span>
+                    <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-ink-2">{segment.label}</span>
+                  </div>
+                  <span className={`text-[11px] font-semibold tabular-nums shrink-0 ${segment.text}`}>{pct}%</span>
+                </div>
+
+                <div className="mt-3 flex items-baseline gap-1.5">
+                  <span className="text-[26px] font-bold text-ink tabular-nums leading-none">{segment.count}</span>
+                  <span className="text-xs text-ink-3 tabular-nums">of {totalStudents}</span>
+                </div>
+
+                <div className="mt-3 h-1.5 rounded-full bg-surface-3 overflow-hidden">
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${pct}%` }}
+                    transition={{ duration: 1, ease: [0.4, 0, 0.2, 1] }}
+                    className={`h-full rounded-full ${segment.bar}`}
+                  />
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

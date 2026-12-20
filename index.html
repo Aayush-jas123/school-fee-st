@@ -5,22 +5,32 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="manifest" href="./manifest.json" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#faf7f2" />
+    <meta name="theme-color" content="#0b0b0c" />
     <meta name="description" content="Shanti College of Education - Institutional Fee Management System" />
     <title>Shanti College of Education - Fee Management System</title>
-    <script type="module" crossorigin src="./assets/index-C7LNSz5v.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-D_3hlb0c.css">
+    <script type="module" crossorigin src="./assets/index-C1xvqdWi.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-hePW80VL.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-TcRfX0jx.css">
   </head>
-  <body>
+  <body style="background-color: #0b0b0c">
     <div id="root"></div>
     <script>
-      if ('serviceWorker' in navigator) {
+      if ('serviceWorker' in navigator && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js').then(
             (reg) => console.log('[PWA] Service Worker registered:', reg.scope),
             (err) => console.log('[PWA] SW registration failed:', err)
           );
         });
+      } else if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(regs => {
+          for (const reg of regs) reg.unregister();
+        });
+        if ('caches' in window) {
+          caches.keys().then(names => {
+            for (const name of names) caches.delete(name);
+          });
+        }
       }
     </script>
   </body>

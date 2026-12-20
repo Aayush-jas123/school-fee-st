@@ -5,8 +5,6 @@ import {
   LayoutDashboard,
   Grid,
   Users,
-  BarChart3,
-  BookOpen,
   HelpCircle,
   ChevronRight,
   ShieldAlert,
@@ -38,8 +36,6 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     { id: 'dashboard', label: 'Main Dashboard', icon: LayoutDashboard },
     { id: 'students', label: 'Student Directory', icon: Users },
     { id: 'daily_report', label: 'Daily Collection Report', icon: FileSpreadsheet },
-    { id: 'analytics', label: 'Fee Revenue Analytics', icon: BarChart3 },
-    { id: 'structures', label: 'Fee Structures', icon: BookOpen },
     { id: 'audit', label: 'Audit & Transaction Log', icon: ShieldAlert },
     { id: 'backup', label: 'Backup & Restore', icon: Database },
   ];

@@ -14,14 +14,13 @@ import { CourseSelectionPage } from './views/CourseSelectionPage';
 import { NavbarHeader } from './components/NavbarHeader';
 import { SidebarNav } from './components/SidebarNav';
 import { DashboardSummaryCards } from './components/DashboardSummaryCards';
-import { AnalyticsCharts } from './components/AnalyticsCharts';
 import { StudentTable } from './components/StudentTable';
 import { StudentDetailModal } from './components/StudentDetailModal';
 import { EditStudentModal } from './components/EditStudentModal';
-import { RecordPaymentModal } from './components/RecordPaymentModal';
+import { FeeCollectionWorkspace } from './components/FeeCollectionWorkspace';
+import type { WorkspaceTab } from './components/FeeCollectionWorkspace';
 import { AddStudentModal } from './components/AddStudentModal';
 import { FeeReminderModal } from './components/FeeReminderModal';
-import { FeeStructureManager } from './components/FeeStructureManager';
 import { DailyCollectionReport } from './components/DailyCollectionReport';
 import { AuditLogModal } from './components/AuditLogModal';
 import { PrintableReceipt } from './components/PrintableReceipt';
@@ -29,7 +28,7 @@ import { StudentReceiptModal } from './components/StudentReceiptModal';
 import { ImportDataModal } from './components/ImportDataModal';
 import { ReceiptCenterPanel } from './components/ReceiptCenterPanel';
 import { BackupRestorePanel } from './components/BackupRestorePanel';
-import { UserPlus, DollarSign, Download, RefreshCw, CheckCircle2, Upload } from 'lucide-react';
+import { UserPlus, DollarSign, Download, RefreshCw, CheckCircle2, Upload, AlertTriangle } from 'lucide-react';
 
 import {
   getStoredStudents,
@@ -123,8 +122,16 @@ export function App() {
   // Modal States
   const [viewingStudent, setViewingStudent] = useState<Student | null>(null);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
-  const [paymentStudent, setPaymentStudent] = useState<Student | null>(null);
   const [reminderStudent, setReminderStudent] = useState<Student | null>(null);
+  // Fee collection workspace: collect fee, fee structures and revenue analytics in one panel
+  const [feeWorkspace, setFeeWorkspace] = useState<{ open: boolean; tab: WorkspaceTab; studentId: string | null }>({
+    open: false,
+    tab: 'collect',
+    studentId: null,
+  });
+  const openFeeWorkspace = (tab: WorkspaceTab = 'collect', studentId: string | null = null) =>
+    setFeeWorkspace({ open: true, tab, studentId });
+  const closeFeeWorkspace = () => setFeeWorkspace((prev) => ({ ...prev, open: false }));
   const [showAddStudent, setShowAddStudent] = useState<boolean>(false);
   const [showAuditModal, setShowAuditModal] = useState<boolean>(false);
   const [receiptStudent, setReceiptStudent] = useState<Student | null>(null);
@@ -143,6 +150,7 @@ export function App() {
 
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastTone, setToastTone] = useState<'info' | 'error'>('info');
   const [receiptSearch, setReceiptSearch] = useState('');
   const [receiptFilter, setReceiptFilter] = useState<'ALL' | 'Paid' | 'Partly Paid' | 'Unpaid'>('ALL');
   const [isDbConnected, setIsDbConnected] = useState<boolean>(false);
@@ -155,9 +163,11 @@ export function App() {
     }
   });
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, tone: 'info' | 'error' = 'info') => {
+    setToastTone(tone);
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    // Errors need longer to read (and to act on) than a normal confirmation
+    setTimeout(() => setToastMessage(null), tone === 'error' ? 6000 : 3500);
   };
 
   // Bi-directional Cloud Synchronization
@@ -416,17 +426,23 @@ export function App() {
       updatedAt: new Date().toISOString(),
     };
     setStudents((prev) => prev.map((s) => (s.id === studentWithTimestamp.id ? studentWithTimestamp : s)));
-    await saveStudentToDB(studentWithTimestamp);
-    await addAuditLogToDB({
-      action: 'Fee Payment Recorded',
-      details: `Collected ${formatCurrencyINR(paymentRecord.amount)} via ${paymentRecord.mode} for ${studentWithTimestamp.name} (${paymentRecord.id})`,
-      staffName,
-      type: 'PAYMENT',
-      course: studentWithTimestamp.course,
-    });
-    refreshAuditLogs();
-    setPrintableReceiptData({ student: studentWithTimestamp, payment: paymentRecord });
-    showToast(`Payment of ${formatCurrencyINR(paymentRecord.amount)} recorded successfully!`);
+    try {
+      await saveStudentToDB(studentWithTimestamp);
+      await addAuditLogToDB({
+        action: 'Fee Payment Recorded',
+        details: `Collected ${formatCurrencyINR(paymentRecord.amount)} via ${paymentRecord.mode} for ${studentWithTimestamp.name} (${paymentRecord.id})`,
+        staffName,
+        type: 'PAYMENT',
+        course: studentWithTimestamp.course,
+      });
+      refreshAuditLogs();
+      setPrintableReceiptData({ student: studentWithTimestamp, payment: paymentRecord });
+      showToast(`Payment of ${formatCurrencyINR(paymentRecord.amount)} recorded successfully!`);
+    } catch (err) {
+      // The record is already in local state/storage, so never claim the save vanished
+      console.error('[App] Payment save failed:', err);
+      showToast('Payment stored locally but cloud sync failed. Use Sync Cloud to retry.', 'error');
+    }
   };
 
   // Handle WhatsApp receipt share (PDF prepared locally + chat opened for the operator)
@@ -465,16 +481,21 @@ export function App() {
         ? updatedRules
         : [...feeRules.filter((r) => r.course !== selectedCourse), ...updatedRules];
     setFeeRules(mergedRules);
-    await saveFeeRulesToDB(mergedRules);
-    await addAuditLogToDB({
-      action: 'Fee Structure Rules Updated',
-      details: `Modified prescribed ${getScopeLabel(selectedCourse)} fee components & category scholarship rules`,
-      staffName,
-      type: 'SETTINGS',
-      course: selectedCourse === 'ALL' ? undefined : selectedCourse,
-    });
-    refreshAuditLogs();
-    showToast(`Updated ${getScopeLabel(selectedCourse)} fee rules`);
+    try {
+      await saveFeeRulesToDB(mergedRules);
+      await addAuditLogToDB({
+        action: 'Fee Structure Rules Updated',
+        details: `Modified prescribed ${getScopeLabel(selectedCourse)} fee components & category scholarship rules`,
+        staffName,
+        type: 'SETTINGS',
+        course: selectedCourse === 'ALL' ? undefined : selectedCourse,
+      });
+      refreshAuditLogs();
+      showToast(`Updated ${getScopeLabel(selectedCourse)} fee rules`);
+    } catch (err) {
+      console.error('[App] Fee rule save failed:', err);
+      showToast('Fee rules updated locally but could not reach the cloud. Use Sync Cloud to retry.', 'error');
+    }
   };
 
   // Apply fee rules to the students of the active program only
@@ -526,16 +547,21 @@ export function App() {
 
     setStudents(updatedStudents);
     saveStoredStudents(updatedStudents);
-    await syncAllStudentsToDB(updatedStudents);
-    await addAuditLogToDB({
-      action: 'Fee Structure Applied to Students',
-      details: `Recalculated fees for ${updatedScopedStudents.length} students of ${getScopeLabel(selectedCourse)} based on updated fee rules`,
-      staffName,
-      type: 'SETTINGS',
-      course: selectedCourse === 'ALL' ? undefined : selectedCourse,
-    });
-    refreshAuditLogs();
-    showToast(`Applied new fee structure to ${updatedScopedStudents.length} ${getScopeLabel(selectedCourse)} students`);
+    try {
+      await syncAllStudentsToDB(updatedStudents);
+      await addAuditLogToDB({
+        action: 'Fee Structure Applied to Students',
+        details: `Recalculated fees for ${updatedScopedStudents.length} students of ${getScopeLabel(selectedCourse)} based on updated fee rules`,
+        staffName,
+        type: 'SETTINGS',
+        course: selectedCourse === 'ALL' ? undefined : selectedCourse,
+      });
+      refreshAuditLogs();
+      showToast(`Applied new fee structure to ${updatedScopedStudents.length} ${getScopeLabel(selectedCourse)} students`);
+    } catch (err) {
+      console.error('[App] Applying fee rules to students failed:', err);
+      showToast('Fee recalculation stored locally but cloud sync failed. Use Sync Cloud to retry.', 'error');
+    }
   };
 
   // Handle bulk import from PDF/Excel
@@ -650,9 +676,11 @@ export function App() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.3 }}
-            className="fixed bottom-6 right-6 z-50 bg-rose-800 text-stone-50 px-5 py-3 rounded-2xl shadow-2xl shadow-rose-800/10 flex items-center gap-3 font-semibold text-xs"
+            className={`fixed bottom-6 right-6 z-50 text-stone-50 px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 font-semibold text-xs max-w-md ${
+              toastTone === 'error' ? 'bg-stone-900 shadow-stone-900/20' : 'bg-rose-800 shadow-rose-800/10'
+            }`}
           >
-            <CheckCircle2 className="w-5 h-5" />
+            {toastTone === 'error' ? <AlertTriangle className="w-5 h-5 shrink-0" /> : <CheckCircle2 className="w-5 h-5 shrink-0" />}
             <span>{toastMessage}</span>
           </motion.div>
         )}
@@ -729,20 +757,18 @@ export function App() {
                   >
                     <UserPlus className="w-4 h-4" /> New Admission
                   </motion.button>
-
-                  <motion.button
-                    whileHover={{ scale: 1.02, y: -1 }}
-                    whileTap={{ scale: 0.97 }}
-                    onClick={() => {
-                      const pending = dashboardStudents.find((s) => s.remainingFees > 0) || dashboardStudents[0];
-                      setPaymentStudent(pending);
-                    }}
-                    className="px-4 py-2.5 rounded-xl bg-rose-800 hover:bg-rose-700 text-stone-50 text-xs font-bold shadow-lg shadow-rose-800/10 flex items-center gap-1.5 cursor-pointer transition-all duration-200"
-                  >
-                    <DollarSign className="w-4 h-4" /> Collect Fee
-                  </motion.button>
                 </>
               )}
+
+              {/* Available in every mode: read-only portals use the Fee Structures & Analytics tabs */}
+              <motion.button
+                whileHover={{ scale: 1.02, y: -1 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={() => openFeeWorkspace('collect')}
+                className="px-4 py-2.5 rounded-xl bg-rose-800 hover:bg-rose-700 text-stone-50 text-xs font-bold shadow-lg shadow-rose-800/10 flex items-center gap-1.5 cursor-pointer transition-all duration-200"
+              >
+                <DollarSign className="w-4 h-4" /> Fee Collection
+              </motion.button>
 
               <motion.button
                 whileHover={{ scale: 1.02 }}
@@ -785,7 +811,7 @@ export function App() {
               students={dashboardStudents}
               onViewStudent={(s) => setViewingStudent(s)}
               onEditStudent={(s) => setEditingStudent(s)}
-              onRecordPayment={(s) => setPaymentStudent(s)}
+              onRecordPayment={(s) => openFeeWorkspace('collect', s.id)}
               onSendReminder={(s) => setReminderStudent(s)}
               onGenerateReceipt={(s) => setReceiptStudent(s)}
               courseScope={selectedCourse}
@@ -807,13 +833,7 @@ export function App() {
             />
           )}
 
-          {/* TAB 4: REVENUE ANALYTICS */}
-          {currentTab === 'analytics' && (
-            <div className="space-y-6">
-              <AnalyticsCharts students={dashboardStudents} courseScope={selectedCourse} />
-              <DashboardSummaryCards students={dashboardStudents} courseScope={selectedCourse} />
-            </div>
-          )}
+          {/* TAB 4 & 6: Fee Revenue Analytics and Fee Structures now live inside the Fee Collection workspace */}
 
           {/* TAB 5: RECEIPT CENTER — not linked from the sidebar; receipts are issued from Student Directory rows */}
           {currentTab === 'receipts' && (
@@ -823,23 +843,11 @@ export function App() {
               setReceiptSearch={setReceiptSearch}
               receiptFilter={receiptFilter}
               setReceiptFilter={setReceiptFilter}
-              onCollectFee={(s) => setPaymentStudent(s)}
+              onCollectFee={(s) => openFeeWorkspace('collect', s.id)}
               onGenerateReceipt={(s) => setReceiptStudent(s)}
               onViewReceipt={(s, p) => setPrintableReceiptData({ student: s, payment: p })}
               isReadOnly={blockEditing}
               courseScope={selectedCourse}
-            />
-          )}
-
-          {/* TAB 6: FEE STRUCTURES */}
-          {currentTab === 'structures' && (
-            <FeeStructureManager
-              rules={scopedFeeRules}
-              sessions={availableSessions}
-              courseScope={selectedCourse}
-              onSaveRules={handleSaveFeeRules}
-              onApplyToAllStudents={handleApplyFeeRulesToAllStudents}
-              isReadOnly={blockEditing}
             />
           )}
 
@@ -862,14 +870,22 @@ export function App() {
         </main>
       </div>
 
-      {/* Record Payment Modal */}
+      {/* Fee Collection Workspace: search a student, record payment, structures & analytics */}
       <AnimatePresence>
-      {paymentStudent && !blockEditing && (
-        <RecordPaymentModal
-          student={paymentStudent}
-          onClose={() => setPaymentStudent(null)}
-          onPaymentSuccess={handlePaymentSuccess}
+      {feeWorkspace.open && (
+        <FeeCollectionWorkspace
+          initialTab={feeWorkspace.tab}
+          initialStudentId={feeWorkspace.studentId}
+          students={dashboardStudents}
+          courseScope={selectedCourse}
+          isReadOnly={blockEditing}
           staffName={staffName}
+          rules={scopedFeeRules}
+          sessions={availableSessions}
+          onSaveRules={handleSaveFeeRules}
+          onApplyToAllStudents={handleApplyFeeRulesToAllStudents}
+          onPaymentSuccess={handlePaymentSuccess}
+          onClose={closeFeeWorkspace}
         />
       )}
       </AnimatePresence>
@@ -901,7 +917,7 @@ export function App() {
           onClose={() => setViewingStudent(null)}
           onEdit={(s) => setEditingStudent(s)}
           onViewReceipt={(s, p) => setPrintableReceiptData({ student: s, payment: p })}
-          onCollectPayment={(s) => { setViewingStudent(null); setPaymentStudent(s); }}
+          onCollectPayment={(s) => { setViewingStudent(null); openFeeWorkspace('collect', s.id); }}
           onOpenReceiptCenter={(s) => { setViewingStudent(null); setReceiptStudent(s); }}
           isReadOnly={blockEditing}
         />

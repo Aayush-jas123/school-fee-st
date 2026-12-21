@@ -22,6 +22,8 @@ interface FeeCollectionWorkspaceProps {
   courseScope: CourseScope;
   /** Clerk user or the read-only All Programs overview: payments are blocked, views are not. */
   isReadOnly: boolean;
+  /** Clerks may configure fee rules, so the structures tab does not inherit the payment lock. */
+  rulesReadOnly?: boolean;
   staffName: string;
   rules: CourseFeeRule[];
   sessions: string[];
@@ -90,6 +92,7 @@ export const FeeCollectionWorkspace: React.FC<FeeCollectionWorkspaceProps> = ({
   students,
   courseScope,
   isReadOnly,
+  rulesReadOnly = isReadOnly,
   staffName,
   rules,
   sessions,
@@ -286,7 +289,7 @@ export const FeeCollectionWorkspace: React.FC<FeeCollectionWorkspaceProps> = ({
                   courseScope={courseScope}
                   onSaveRules={onSaveRules}
                   onApplyToAllStudents={onApplyToAllStudents}
-                  isReadOnly={isReadOnly}
+                  isReadOnly={rulesReadOnly}
                 />
               </Suspense>
             )}

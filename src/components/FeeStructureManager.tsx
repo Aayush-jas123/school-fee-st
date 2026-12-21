@@ -50,6 +50,13 @@ export const FeeStructureManager: React.FC<FeeStructureManagerProps> = ({ rules,
     return existing || { seatType: st, additionalFee: 0 };
   });
 
+  // Live totals for the configured split, so the breakdown can warn before saving.
+  const equalSplit = currentRule ? Math.round(currentRule.tuitionFee / periodsForCourse.length) : 0;
+  const periodSum = currentRule
+    ? periodsForCourse.reduce((sum, p) => sum + (currentRule.periodFees?.[p] ?? equalSplit), 0)
+    : 0;
+  const splitDelta = currentRule ? periodSum - currentRule.tuitionFee : 0;
+
   const handleSeatTypeFeeChange = (seatType: SeatType, additionalFee: number) => {
     if (isReadOnly || !currentRule) return;
     setLocalRules((prev) =>
@@ -71,6 +78,19 @@ export const FeeStructureManager: React.FC<FeeStructureManagerProps> = ({ rules,
         if (r.course !== activeCourse || r.session !== activeSession) return r;
         const existingPeriodFees = r.periodFees || {};
         return { ...r, periodFees: { ...existingPeriodFees, [period]: fee } };
+      })
+    );
+  };
+
+  // Dropping the key sends the period back to the equal split instead of pinning it to 0.
+  const handlePeriodFeeReset = (period: PeriodName) => {
+    if (isReadOnly || !currentRule) return;
+    setLocalRules((prev) =>
+      prev.map((r) => {
+        if (r.course !== activeCourse || r.session !== activeSession) return r;
+        const next = { ...(r.periodFees || {}) };
+        delete next[period];
+        return { ...r, periodFees: next };
       })
     );
   };
@@ -408,12 +428,19 @@ export const FeeStructureManager: React.FC<FeeStructureManagerProps> = ({ rules,
         <div className={`grid gap-5 ${periodsForCourse.length === 2 ? 'grid-cols-2' : 'grid-cols-2 md:grid-cols-4'}`}>
           {periodsForCourse.map((period) => {
             const defaultPerPeriod = periodsForCourse.length > 0 ? Math.round(currentRule.tuitionFee / periodsForCourse.length) : 0;
-            const currentPeriodFee = currentRule.periodFees?.[period] ?? defaultPerPeriod;
+            const override = currentRule.periodFees?.[period];
+            const isOverridden = override !== undefined && override !== defaultPerPeriod;
+            const currentPeriodFee = override ?? defaultPerPeriod;
             return (
               <div key={period} className="rounded-2xl border border-line bg-surface-2 p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold text-ink">{period}</span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-3 text-ink-2 border border-line tabular-nums">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span className="text-sm font-bold text-ink">{period}</span>
+                    {isOverridden && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/[0.06] border border-line text-ink-2">Custom</span>
+                    )}
+                  </span>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-3 text-ink-2 border border-line tabular-nums shrink-0">
                     {getPeriodYear(period)}
                   </span>
                 </div>
@@ -425,15 +452,32 @@ export const FeeStructureManager: React.FC<FeeStructureManagerProps> = ({ rules,
                     type="number"
                     value={currentPeriodFee}
                     disabled={isReadOnly}
-                    onChange={(e) => handlePeriodFeeChange(period, Number(e.target.value))}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      if (raw === '') {
+                        handlePeriodFeeReset(period);
+                        return;
+                      }
+                      handlePeriodFeeChange(period, Math.max(0, Number(raw) || 0));
+                    }}
                     className="w-full bg-surface border border-line rounded-2xl px-3.5 py-2.5 text-ink text-sm font-bold tabular-nums focus:outline-none focus:border-line-strong focus:ring-2 focus:ring-white/[0.07] transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                     min={0}
                     placeholder={`${defaultPerPeriod}`}
                   />
                 </div>
-                <div className="pt-3 border-t border-line flex items-center justify-between">
+                <div className="pt-3 border-t border-line flex items-center justify-between gap-2">
                   <span className="text-[10px] text-ink-3 font-medium">Default (equal split)</span>
-                  <span className="text-xs font-bold text-ink tabular-nums">{formatCurrencyINR(defaultPerPeriod)}</span>
+                  <span className="flex items-center gap-2.5 shrink-0">
+                    {isOverridden && !isReadOnly && (
+                      <button
+                        onClick={() => handlePeriodFeeReset(period)}
+                        className="text-[10px] font-bold uppercase tracking-wider text-ink-3 hover:text-ink cursor-pointer transition-colors"
+                      >
+                        Reset
+                      </button>
+                    )}
+                    <span className="text-xs font-bold text-ink tabular-nums">{formatCurrencyINR(defaultPerPeriod)}</span>
+                  </span>
                 </div>
               </div>
             );
@@ -444,16 +488,18 @@ export const FeeStructureManager: React.FC<FeeStructureManagerProps> = ({ rules,
           <span className="text-ink-3">
             Sum of {activeCourse === 'JBT' ? 'session' : 'semester'} fees:
           </span>
-          <span className="font-bold text-ink text-sm tabular-nums">
-            {formatCurrencyINR(periodsForCourse.reduce((sum, p) => sum + (currentRule.periodFees?.[p] ?? Math.round(currentRule.tuitionFee / periodsForCourse.length)), 0))}
-            {periodsForCourse.reduce((sum, p) => sum + (currentRule.periodFees?.[p] ?? Math.round(currentRule.tuitionFee / periodsForCourse.length)), 0) !== currentRule.tuitionFee && (
-              <span className="text-ink-3 font-normal ml-2">(Program total: {formatCurrencyINR(currentRule.tuitionFee)})</span>
+          <span className={`font-bold text-sm tabular-nums ${splitDelta !== 0 ? 'text-warn' : 'text-ink'}`}>
+            {formatCurrencyINR(periodSum)}
+            {splitDelta !== 0 && (
+              <span className="font-normal ml-2">
+                {formatCurrencyINR(Math.abs(splitDelta))} {splitDelta > 0 ? 'above' : 'below'} the program total of {formatCurrencyINR(currentRule.tuitionFee)}
+              </span>
             )}
           </span>
         </div>
 
-        <p className="text-[10px] text-ink-3">
-          Leave any {activeCourse === 'JBT' ? 'session' : 'semester'} at its default value to split the total fee equally. Custom values override the equal split for that specific period.
+        <p className="text-[10px] text-ink-3 leading-relaxed">
+          Type a value to override the equal share for that {activeCourse === 'JBT' ? 'session' : 'semester'}, or clear it to fall back. Saving applies the split to every {activeCourse} student of session {activeSession}.
         </p>
       </div>
 

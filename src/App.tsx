@@ -660,6 +660,9 @@ export function App() {
       console.error('[App] Fee rule save failed:', err);
       showToast('Fee rules updated locally but could not reach the cloud. Use Sync Cloud to retry.', 'error');
     }
+
+    // A semester split is only useful once it reaches the students, so save applies it in the same action.
+    await handleApplyFeeRulesToAllStudents(mergedRules);
   };
 
   // Apply fee rules to the students of the active program only
@@ -791,6 +794,8 @@ export function App() {
   const isReadOnlyMode = selectedCourse === 'ALL';
   const isClerkUser = userRole === 'clerk';
   const blockEditing = isReadOnlyMode || isClerkUser;
+  // Fee structure editing is allowed for clerks; only the combined All Programs overview stays locked.
+  const feeRulesReadOnly = isReadOnlyMode;
   const scopeLabel = getScopeLabel(selectedCourse);
   // Modals must pin the program to the active portal; the overview has no single program.
   const lockedCourse: CourseType | undefined = isReadOnlyMode ? undefined : selectedCourse;
@@ -1101,6 +1106,7 @@ export function App() {
           students={dashboardStudents}
           courseScope={selectedCourse}
           isReadOnly={blockEditing}
+          rulesReadOnly={feeRulesReadOnly}
           staffName={staffName}
           rules={scopedFeeRules}
           sessions={availableSessions}

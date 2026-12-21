@@ -75,9 +75,14 @@ CREATE TABLE public.fee_rules (
     late_fee_per_day NUMERIC NOT NULL DEFAULT 50,
     seat_type_fees JSONB NOT NULL DEFAULT '[]'::jsonb,
     scholarship_discounts JSONB NOT NULL DEFAULT '{"SC": 10000, "ST": 10000, "OBC": 5000, "General": 0}'::jsonb,
+    period_fees JSONB NOT NULL DEFAULT '{}'::jsonb,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     PRIMARY KEY (course, session)
 );
+
+-- Manual semester/session split overrides keyed by period name, e.g. {"Sem 1": 20000}.
+-- An empty object means every period falls back to the equal split of the tuition fee.
+ALTER TABLE public.fee_rules ADD COLUMN IF NOT EXISTS period_fees JSONB NOT NULL DEFAULT '{}'::jsonb;
 
 -- 4. Create 'student_logins' Table (self-service student portal credentials)
 -- The initial password is students.phone, so only a changed password needs

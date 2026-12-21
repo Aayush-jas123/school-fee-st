@@ -508,6 +508,8 @@ export async function fetchFeeRulesFromDB(): Promise<CourseFeeRule[]> {
           lateFeePerDay: Number(row.late_fee_per_day),
           seatTypeFees: (typeof row.seat_type_fees === 'string' ? JSON.parse(row.seat_type_fees) : row.seat_type_fees) as SeatTypeFees[] || [],
           scholarshipDiscounts: row.scholarship_discounts,
+          // A database without the period_fees column yields null; undefined keeps the equal split fallback.
+          periodFees: (typeof row.period_fees === 'string' ? JSON.parse(row.period_fees) : row.period_fees) || undefined,
         }));
         saveStoredFeeRules(mapped);
         return mapped;
@@ -536,6 +538,7 @@ export async function saveFeeRulesToDB(rules: CourseFeeRule[]): Promise<void> {
         late_fee_per_day: r.lateFeePerDay,
         seat_type_fees: JSON.stringify(r.seatTypeFees || []),
         scholarship_discounts: r.scholarshipDiscounts,
+        period_fees: r.periodFees || {},
         updated_at: new Date().toISOString(),
       }));
       await supabase.from('fee_rules').upsert(rows);
